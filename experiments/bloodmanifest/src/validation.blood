@@ -1,0 +1,30 @@
+experimental deterministic manifest validation
+
+import schema
+
+function required_fields_present(manifest, required):
+    missing = []
+    for field in required:
+        if not manifest.contains(field):
+            missing.append(field)
+    return missing
+
+function validate_task(manifest, allowed_tasks):
+    task = manifest.value("task")
+    for candidate in allowed_tasks:
+        if task == candidate:
+            return true
+    return false
+
+function validate_schema_version(manifest, allowed_version):
+    return manifest.value("schema_version") == allowed_version
+
+function validate_bundle(manifest):
+    missing = required_fields_present(manifest, schema.required)
+    if length(missing) > 0:
+        return { valid: false, reason: "missing_required_fields", missing: missing }
+    if not validate_task(manifest, schema.allowed_tasks):
+        return { valid: false, reason: "unsupported_task", missing: [] }
+    if not validate_schema_version(manifest, schema.allowed_schema_version):
+        return { valid: false, reason: "unsupported_schema_version", missing: [] }
+    return { valid: true, reason: "ok", missing: [] }

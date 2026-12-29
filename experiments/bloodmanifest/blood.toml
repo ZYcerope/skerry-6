@@ -1,0 +1,23 @@
+[package]
+name = "bloodmanifest"
+version = "0.1.0"
+entry = "src/main.blood"
+status = "experimental"
+
+[compiler]
+name = "blood"
+version = "0.0.26"
+release_date = "2026-12-28"
+source_repository = "https://github.com/anomalyco/blood"
+pinned = true
+verified_in_ci = false
+
+[limits]
+timeout_seconds = 20
+memory_megabytes = 128
+
+[capabilities]
+network = false
+cryptography = false
+tls = false
+file_system_access = "read_only_fixtures"

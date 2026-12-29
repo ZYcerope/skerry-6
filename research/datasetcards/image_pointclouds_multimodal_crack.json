@@ -1,0 +1,25 @@
+{
+  "dataset_id": "image_pointclouds_multimodal_crack",
+  "display_name": "Image-PointClouds Multimodal Crack Segmentation Dataset",
+  "publisher": "Mendeley Data",
+  "source_url": "https://data.mendeley.com/datasets/zs3t38sxds/1",
+  "doi": "10.17632/zs3t38sxds.1",
+  "version": "1",
+  "retrieval_date": "2026-12-29",
+  "license_id": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "commercial_use": "approved",
+  "redistribution": "attribution_required",
+  "attribution": "Xu Xu (2025), Image-PointClouds Multimodal Crack Segmentation Dataset, Mendeley Data, DOI 10.17632/zs3t38sxds.1",
+  "capture_devices": ["Intel RealSense L515"],
+  "annotation_type": "pixel masks with paired point clouds",
+  "label_schema": ["crack_candidate"],
+  "known_limitations": [
+    "sensor distribution differs from aerial cameras",
+    "verify synchronization and license at download time"
+  ],
+  "split_method": "scene-grouped split required before training",
+  "privacy_review": "completed",
+  "review_date": "2026-12-29",
+  "verified_locally": false
+}

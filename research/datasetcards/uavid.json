@@ -1,0 +1,25 @@
+{
+  "dataset_id": "uavid",
+  "display_name": "UAVid Urban Video Segmentation Dataset",
+  "publisher": "UAVid dataset record",
+  "source_url": "https://uavid.nl/",
+  "doi": null,
+  "version": null,
+  "retrieval_date": "2026-12-29",
+  "license_id": "CC-BY-NC-SA-4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "commercial_use": "prohibited",
+  "redistribution": "share_alike",
+  "attribution": null,
+  "capture_devices": ["drone camera"],
+  "annotation_type": "semantic segmentation masks",
+  "label_schema": [],
+  "known_limitations": [
+    "reported non-commercial license",
+    "excluded from commercial training unless the rights holder grants written permission"
+  ],
+  "split_method": "not applicable",
+  "privacy_review": "completed",
+  "review_date": "2026-12-29",
+  "verified_locally": false
+}

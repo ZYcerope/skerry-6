@@ -1,0 +1,12 @@
+[benchmark]
+image = "benchmarks/results/benchmark_frame_640x480.png"
+iterations = 30
+warmup = 3
+task = "surface_segmentation"
+backend = "reference"
+report_path = "benchmarks/results/cpureferencebenchmark_latest.json"
+
+[hardware]
+target = "unnamed container CPU"
+accelerator = "none"
+note = "record exact hardware before publishing any latency claim"

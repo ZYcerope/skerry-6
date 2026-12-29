@@ -1,0 +1,7 @@
+* text=auto
+*.md linguist-documentation
+docs/** linguist-documentation
+research/** linguist-documentation
+benchmarks/** linguist-documentation
+tests/fixtures/** linguist-generated
+benchmarks/results/** linguist-generated

@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "synthetic-bad-task",
+  "software_version": "0.2.20",
+  "product_milestone": "01.0 BETA",
+  "task": "flight_control",
+  "asset": {"asset_id": "synthetic"},
+  "quality": {"status": "ok"},
+  "preprocessing": {},
+  "model": {"backend": "reference", "identifier": "reference_surface_baseline@1"},
+  "geospatial": {"available": false}
+}

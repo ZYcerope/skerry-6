@@ -1,0 +1,30 @@
+{
+  "model_id": "compact-unet-surface-baseline",
+  "model_version": "0.1.0",
+  "architecture_family": "compact-unet",
+  "architecture_version": "base16-unet-v1",
+  "weight_source_url": null,
+  "weight_retrieved_at": null,
+  "weight_sha256": null,
+  "code_license": "Apache-2.0",
+  "weight_license": "Apache-2.0",
+  "commercial_status": "conditional",
+  "dataset_refs": [],
+  "input_color_space": "RGB",
+  "input_height": 640,
+  "input_width": 640,
+  "normalization_mean": [0.0, 0.0, 0.0],
+  "normalization_std": [1.0, 1.0, 1.0],
+  "interpolation": "bilinear",
+  "output_schema": "segmentation.v1",
+  "label_map": {"0": "crack_candidate"},
+  "precision": "fp32",
+  "supported_backends": ["pytorch_cpu"],
+  "limitations": [
+    "architecture definition only; no trained checkpoint is shipped",
+    "requires licensed high-resolution crack segmentation data before validation",
+    "not evaluated on held-out sites"
+  ],
+  "intended_domain": "thin_surface_segmentation_research",
+  "calibration_status": "uncalibrated"
+}

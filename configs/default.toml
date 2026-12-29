@@ -1,0 +1,25 @@
+[task]
+name = "surface_segmentation"
+backend = "reference"
+seed = 0
+
+[resources]
+max_file_bytes = 67108864
+max_width = 12000
+max_height = 12000
+max_pixels = 80000000
+max_decoded_bytes = 536870912
+
+[tiling]
+tile_size = 640
+overlap = 96
+max_tiles = 256
+confidence_threshold = 0.25
+iou_merge_threshold = 0.5
+
+[quality]
+blur_min_laplacian_variance = 35.0
+dark_mean_luma = 40.0
+bright_mean_luma = 215.0
+min_effective_short_edge = 320
+min_effective_short_edge_thin = 640

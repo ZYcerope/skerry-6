@@ -1,0 +1,10 @@
+experimental entry point for the blood manifest validator
+
+import validation
+
+function main(arguments):
+    if length(arguments) < 1:
+        return { status: "error", reason: "fixture_path_required" }
+    fixture = read_json(arguments[0])
+    result = validation.validate_bundle(fixture)
+    return { status: "ok", fixture: arguments[0], valid: result.valid, reason: result.reason, missing: result.missing }

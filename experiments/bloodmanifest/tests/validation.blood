@@ -1,0 +1,25 @@
+experimental fixture tests for the blood manifest validator
+
+import validation
+
+function test_valid_fixture():
+    fixture = read_json("../fixtures/valid_bundle.json")
+    result = validation.validate_bundle(fixture)
+    assert result.valid == true
+    assert result.reason == "ok"
+
+function test_missing_model_fixture():
+    fixture = read_json("../fixtures/missing_model.json")
+    result = validation.validate_bundle(fixture)
+    assert result.valid == false
+    assert result.reason == "missing_required_fields"
+
+function test_bad_task_fixture():
+    fixture = read_json("../fixtures/bad_task.json")
+    result = validation.validate_bundle(fixture)
+    assert result.valid == false
+
+function test_bad_schema_fixture():
+    fixture = read_json("../fixtures/bad_schema_version.json")
+    result = validation.validate_bundle(fixture)
+    assert result.valid == false

@@ -1,0 +1,40 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "." pip-audit
+      - name: Python dependency audit
+        run: pip-audit
+      - name: License register audit
+        run: python scripts/checklicenses.py .
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust dependency audit
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+        working-directory: rust
+      - name: Secret pattern scan
+        run: |
+          if grep -rInE "(api[_-]?key|secret|password|token)[[:space:]]*=[[:space:]]*['\"][A-Za-z0-9_\-]{12,}" src scripts examples; then
+            echo "possible secret pattern detected"
+            exit 1
+          fi

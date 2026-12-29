@@ -1,0 +1,30 @@
+Skerry-6
+Copyright 2026 Skerry-6 Maintainer
+
+Third-party attributions and model notices
+
+Runtime dependencies (separately licensed, not bundled)
+- NumPy: BSD-3-Clause
+- Pillow: MIT-CMU
+- Pydantic: MIT
+- PyO3: MIT OR Apache-2.0
+- Maturin: MIT OR Apache-2.0
+
+Optional dependencies (not installed by default)
+- PyTorch: BSD-3-Clause
+- OpenCV: Apache-2.0
+- RF-DETR package code and Nano/Small/Medium/Large and Seg variants: Apache-2.0 per the official license table; Atto/Femto/Pico/XL/2XL and NAS variants use separate Roboflow Platform Model License terms and are not enabled by default
+- D-FINE: license must be verified per code and weight before use
+- SAM 2: Apache-2.0 per official repository statement, optional and not bundled
+- Anomalib: Apache-2.0 code; imported weights and datasets require separate license review
+- PyProj and GDAL: MIT / X11 style geospatial licenses, optional extras
+
+Datasets (not bundled)
+- Concrete Crack Segmentation Dataset (Ozgenel, 2019): reported CC-BY-4.0, verify at source
+- Image-PointClouds Multimodal Crack Segmentation Dataset (Xu, 2025): reported CC-BY-4.0, verify at source
+- SDNET2018: institutional record reports CC-BY-4.0, verify at source
+- MVTec AD: CC-BY-NC-SA-4.0, commercial use prohibited, excluded
+- UAVid: reported CC-BY-NC-SA-4.0, excluded from commercial training
+
+Excluded model family
+- The YOLO family and the ultralytics package are excluded by project policy.

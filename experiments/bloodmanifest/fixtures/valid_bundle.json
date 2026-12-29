@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "synthetic-valid-bundle",
+  "software_version": "0.2.20",
+  "product_milestone": "01.0 BETA",
+  "task": "surface_segmentation",
+  "asset": {"asset_id": "synthetic"},
+  "quality": {"status": "ok"},
+  "preprocessing": {},
+  "model": {"backend": "reference", "identifier": "reference_surface_baseline@1"},
+  "geospatial": {"available": false}
+}

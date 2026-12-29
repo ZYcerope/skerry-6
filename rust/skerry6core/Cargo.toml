@@ -1,0 +1,8 @@
+[package]
+name = "skerry6core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic tiling, geometry and mask utilities for Skerry-6."
+
+[dependencies]

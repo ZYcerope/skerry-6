@@ -1,0 +1,362 @@
+# SKERRY-6
+
+**Camera-First Computer Vision and Geospatial Evidence Engine**
+
+| Field | Value |
+|---|---|
+| Software version | `0.2.20` |
+| Product maturity milestone | `01.0 BETA` |
+| Snapshot date | `2026-12-29` |
+| Primary languages | Python and Rust |
+| Experimental language | Blood (optional, pre-alpha, not verified in this snapshot) |
+| Project status | Research and development; CPU vertical slice tested |
+| Maintainer | One primary maintainer |
+
+[Architecture](docs/architecture.md) · [Data contracts](docs/dataformat.md) · [Tracking](docs/tracking.md) · [Performance](docs/performance.md) · [Model strategy](docs/modelstrategy.md) · [Geospatial](docs/geospatial.md) · [Changelog](CHANGELOG.md) · [Roadmap](docs/roadmap.md)
+
+## Overview
+
+Skerry-6 turns camera imagery into structured, traceable, reviewable visual evidence. It accepts still images, bounded video frames, camera metadata, calibration records, and optional pose and CRS context. It emits machine-readable evidence bundles that link the original asset, quality signals, preprocessing, model provenance, candidate observations, image-space measurements, and geospatial association when that association is defensible.
+
+The repository is a library and command-line tool. It has no graphical user interface, web interface, or mobile interface.
+
+## Why Skerry-6 exists
+
+Inspection imagery is easy to capture and hard to defend. A dark line can be a crack, a joint, a shadow, a seam, or a compression artifact. A GPS tag locates the camera, not the defect. A model score is not a calibrated probability. Skerry-6 makes these distinctions explicit in code, schemas, and output records instead of hiding them.
+
+## Product scope and boundaries
+
+Supported:
+
+- One local RGB image in a tested format, with resource limits and immutable source identity.
+- Bounded decoding and frame selection for video files through optional PyAV, or for local image sequences.
+- Frame quality assessment with task-specific recommendations.
+- Overlap-aware tiling with deterministic source-coordinate restoration.
+- Deterministic reference surface baseline for candidate visible surface anomalies.
+- Optional RF-DETR adapter, optional compact U-Net architecture, optional ONNX/TensorRT export contracts.
+- Detection, segmentation, calibration, and generalization metrics.
+- Deterministic multi-object tracking with MOTA and IDF1 metrics, plus brute-force and grid box candidate indexes.
+- Bounded frame buffer pool with leases and explicit backpressure.
+- Lazy accelerator capability report for CUDA, TensorRT, Triton, cuVS, Mojo, and ONNX Runtime.
+- Camera calibration records, distortion models, pose transforms, and image-to-plane geometry.
+- CRS validation, CRS transforms, and pixel-to-world association only when every prerequisite exists.
+- Evidence bundles, content hashes, and GeoJSON export when a geospatial association is available.
+
+Not supported or intentionally excluded:
+
+- Flight control, drone autopilot, mission planning, camera actuation, collision avoidance, targeting, or any weapon-related capability.
+- Structural safety certification, crack depth, material strength, subsurface measurement, or engineering condition grades.
+- Metric measurements from a single uncalibrated image without a documented scale basis.
+- YOLO-family models or the ultralytics package.
+- A graphical, web, or mobile user interface.
+- Automatic network download of weights or datasets.
+
+## Supported inputs and outputs
+
+| Input | Support | Notes |
+|---|---|---|
+| PNG, JPEG, TIFF, WebP | Implemented | Signature checked before decode; EXIF orientation applied to a working copy only |
+| HEIC, RAW, thermal formats | Not supported | Would require an explicit adapter |
+| Video file | Optional | Requires PyAV; bounded queue, stride, and frame limits |
+| Local image sequence | Implemented | Deterministic ordinal order; timeline is ordinal, not wall-clock |
+| Calibration JSON | Implemented | Pydantic-validated record with reprojection statistics |
+| Camera pose and CRS context | Implemented | Required for geospatial association; otherwise unavailable reason codes |
+| Model manifest | Implemented | License fields, digest, and commercial status |
+| Dataset card | Implemented | License allowlist and commercial-use enforcement |
+
+Outputs: JSON evidence bundle (`schema_version` `1.0.0`), optional GeoJSON for valid geospatial results, RLE-encoded segmentation masks inside the bundle, evaluation reports, and benchmark reports.
+
+## Capability status
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Safe still-image ingestion | Implemented | Unit tests: limits, signatures, EXIF orientation, corrupted streams |
+| Video frame decoding | Implemented for image sequences; video file optional via PyAV | Integration tests cover sequences; PyAV not installed in this snapshot |
+| Frame quality assessment | Implemented | Unit and regression tests for blur, exposure, glare, contrast, resolution |
+| Overlap-aware tiling and coordinate restoration | Implemented; Rust-accelerated | Python and Rust parity tests; seam regression test |
+| Candidate surface anomaly analysis | Implemented with deterministic reference baseline | Synthetic fixtures; not a trained neural model |
+| RF-DETR object detection | Experimental, not verified | Adapter and license table tested; package and weights absent |
+| Compact U-Net segmentation | Experimental, architecture only | Builds only when PyTorch is installed; no trained checkpoint |
+| ONNX / TensorRT export | Planned contracts, not verified | Contract builders and parity helper tested; no export executed |
+| Camera calibration records | Implemented | Schema validation and distortion round-trip tests |
+| Geospatial association | Experimental | Available only with validated calibration, pose, plane, CRS, uncertainty, and control provenance |
+| Python/Rust acceleration | Experimental | Rust crate tests pass; PyO3 extension built and parity tested |
+| Blood metadata experiment | Optional experimental, unverified | Compiler absent; script skips with explicit status |
+| 200 ms p95 neural inference target | Unverified | No GPU, target device, or RF-DETR weights available |
+| Reference baseline CPU latency | Measured on container CPU | 640x480 single image: p50 100.6 ms, p95 121.5 ms, mean 101.6 ms (see [docs/performance.md](docs/performance.md)) |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Camera image or video] --> B[Asset validation]
+    B --> C[Metadata and quality checks]
+    C --> D[Camera calibration context]
+    D --> E[Preprocessing and tiling]
+    E --> F[RF-DETR detection]
+    E --> G[Surface segmentation]
+    F --> H[Output normalization]
+    G --> H
+    H --> I[Pixel coordinate restoration]
+    I --> J{Trusted pose and scene geometry?}
+    J -->|Available| K[Geospatial association]
+    J -->|Unavailable| L[Image-space evidence only]
+    K --> M[Evidence manifest]
+    L --> M
+    M --> N[JSON and geospatial export]
+```
+
+```mermaid
+flowchart LR
+    PY[Python package skerry6] --> REF[Pure-Python reference path]
+    PY --> NTV[skerry6native PyO3 extension]
+    NTV --> CORE[skerry6core Rust crate]
+    PY -. optional .-> BLD[experiments/bloodmanifest]
+    REF --> OUT[Evidence bundle]
+    NTV --> OUT
+```
+
+## Model strategy and licenses
+
+| Task | Model family | Status | Code license | Weight license | Limit |
+|---|---|---|---|---|---|
+| Object detection | RF-DETR Nano/Small/Medium/Large | Experimental adapter | Apache-2.0 | Apache-2.0 (official table) | Generic COCO detector; not trained on surface anomalies |
+| Object detection | RF-DETR Atto/Femto/Pico/XL/2XL/NAS | Disabled by default | Apache-2.0 | Roboflow Platform Model License | Commercial self-hosting requires review |
+| Thin surface segmentation | Compact U-Net baseline | Experimental architecture | Apache-2.0 | Project-owned | No trained checkpoint |
+| Surface candidate baseline | Deterministic ridge baseline | Implemented reference | Apache-2.0 | Not applicable | Classical image processing, not a learned model |
+| Promptable refinement | SAM 2 | Planned optional | Apache-2.0 | Apache-2.0 | Not bundled, not evaluated |
+| Anomaly detection | Anomalib baselines | Planned optional | Apache-2.0 | Per-checkpoint audit | Not bundled, not evaluated |
+| Excluded | YOLO family / ultralytics | Not supported | Not applicable | Not applicable | Rejected by manifest policy |
+
+<details>
+<summary>Full Python module map</summary>
+
+| Path | Responsibility |
+|---|---|
+| `src/skerry6/cli.py` | Command-line entry point |
+| `src/skerry6/config/settings.py` | Typed configuration and resource limits |
+| `src/skerry6/io/imageinput.py` | Safe image loading and immutable identity |
+| `src/skerry6/io/metadatareader.py` | Signature, EXIF, GPS, and timestamp parsing |
+| `src/skerry6/io/videoinput.py` | Bounded frame decoding and timestamp diagnostics |
+| `src/skerry6/io/assetstore.py` | Immutable local asset copy |
+| `src/skerry6/camera/calibration.py` | Calibration schema, validation, resolution scaling |
+| `src/skerry6/camera/distortion.py` | Brown-Conrady and fisheye point distortion |
+| `src/skerry6/camera/pose.py` | Rigid transforms, composition, inversion, Euler |
+| `src/skerry6/camera/geometry.py` | Rays, projection, ray-plane intersection, footprint |
+| `src/skerry6/processing/orientation.py` | EXIF orientation mapping |
+| `src/skerry6/processing/color.py` | Explicit RGB/BGR, dtype, and normalization boundaries |
+| `src/skerry6/processing/framequality.py` | Blur, exposure, glare, contrast, task recommendations |
+| `src/skerry6/processing/tiling.py` | Deterministic tile planning and coordinate mapping |
+| `src/skerry6/processing/transforms.py` | Letterbox and resize with inverse mapping |
+| `src/skerry6/vision/detection.py` | Detection schema and backend protocol |
+| `src/skerry6/vision/postprocess.py` | Box validation, clipping, NMS, tile restoration |
+| `src/skerry6/vision/segmentation.py` | Masks, RLE, connected components, tile blending |
+| `src/skerry6/vision/anomalies.py` | Candidate region extraction and review status |
+| `src/skerry6/vision/measurements.py` | Image-space measurements and scale-gated metric conversion |
+| `src/skerry6/models/manifests.py` | Model manifest validation and license allowlist |
+| `src/skerry6/models/registry.py` | Local registry and weight digest verification |
+| `src/skerry6/models/rfdetradapter.py` | RF-DETR adapter and variant license table |
+| `src/skerry6/models/unetbaseline.py` | Compact U-Net architecture and deterministic baseline |
+| `src/skerry6/models/export.py` | Export contracts and parity helper |
+| `src/skerry6/geospatial/crs.py` | CRS parsing and transforms |
+| `src/skerry6/geospatial/transforms.py` | Transform chains and uncertainty formatting |
+| `src/skerry6/geospatial/association.py` | Association with explicit unavailable reasons |
+| `src/skerry6/geospatial/geometry.py` | Polygon and point helpers |
+| `src/skerry6/geospatial/vector.py` | GeoJSON feature construction |
+| `src/skerry6/geospatial/raster.py` | Raster bounds record |
+| `src/skerry6/evidence/records.py` | Typed evidence records |
+| `src/skerry6/evidence/manifests.py` | Bundle identity and validation |
+| `src/skerry6/evidence/hashing.py` | SHA-256 and canonical JSON digests |
+| `src/skerry6/evidence/export.py` | Atomic JSON export and GeoJSON conversion |
+| `src/skerry6/datasets/manifests.py` | Dataset card and commercial enforcement |
+| `src/skerry6/datasets/splits.py` | Site-grouped split leakage checks |
+| `src/skerry6/datasets/integrity.py` | Exact and perceptual duplicate checks |
+| `src/skerry6/datasets/annotations.py` | COCO annotation validation |
+| `src/skerry6/evaluation/detectionmetrics.py` | AP, mAP, precision, recall, confusion |
+| `src/skerry6/evaluation/segmentationmetrics.py` | Dice, IoU, boundary F1, false positives per megapixel |
+| `src/skerry6/evaluation/calibrationmetrics.py` | ECE and selective risk |
+| `src/skerry6/evaluation/generalization.py` | Stratified and domain-gap analysis |
+| `src/skerry6/evaluation/reports.py` | Machine-readable evaluation reports |
+| `src/skerry6/runtime/backends.py` | Capability probing |
+| `src/skerry6/runtime/native.py` | Rust extension bridge with Python fallback |
+| `src/skerry6/runtime/memory.py` | Memory budget checks |
+| `src/skerry6/runtime/device.py` | Device selection |
+| `src/skerry6/runtime/batching.py` | Bounded batching and backpressure plan |
+| `src/skerry6/pipeline/runner.py` | Image and video inspection orchestration |
+| `src/skerry6/utils/errors.py` | Typed error taxonomy and exit codes |
+
+</details>
+
+<details>
+<summary>Rust workspace</summary>
+
+| Crate | Responsibility |
+|---|---|
+| `rust/skerry6core` | Deterministic tiling, geometry, and mask RLE utilities with unit tests |
+| `rust/skerry6python` | PyO3 extension `skerry6native` exposing small functions to Python |
+
+The Python fallback is the reference implementation. `plan_tiles` in Python uses the Rust implementation when `skerry6native` is importable and `SKERRY6_FORCE_PYTHON` is not set. The active backend is reported in every bundle.
+
+</details>
+
+<details>
+<summary>Blood experiment</summary>
+
+`experiments/bloodmanifest/` contains an isolated manifest validator experiment for Blood 0.0.26. It is not imported by the package and has no network, crypto, or TLS use. The compiler was not present in the build environment, so `scripts/checkblood.sh` reports an explicit skipped experimental status. See [experiments/bloodmanifest/README.md](experiments/bloodmanifest/README.md).
+
+</details>
+
+## Quickstart, CPU only
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+pip install -e ".[development]"
+skerry6 --version
+skerry6 system info --json
+pytest
+```
+
+## Optional extras
+
+```bash
+pip install -e ".[geospatial]"   # pyproj for CRS pairs beyond built-in transforms
+pip install -e ".[detection]"    # rfdetr package; weights still require explicit license review
+pip install -e ".[training]"     # torch and safetensors for the U-Net architecture
+pip install -e ".[export]"       # onnx and onnxruntime for export work
+```
+
+Optional Rust extension:
+
+```bash
+pip install maturin
+cd rust/skerry6python && maturin develop --release
+```
+
+## One image example
+
+```bash
+skerry6 inspect image photo.jpg --output evidence.json
+skerry6 inspect image photo.jpg --task object_detection --json
+skerry6 quality image photo.jpg
+```
+
+```python
+from skerry6.config.settings import InspectionConfig
+from skerry6.pipeline.runner import inspect_image
+
+result = inspect_image("photo.jpg", InspectionConfig(), output_path="evidence.json")
+print(result.bundle["bundle_id"], result.bundle["anomalies"]["summary"])
+```
+
+## Video frame example
+
+```bash
+skerry6 inspect video frames_dir --stride 2 --max-frames 25 --output-dir evidence_dir
+```
+
+```python
+from skerry6.pipeline.runner import inspect_video
+
+result = inspect_video("frames_dir", output_dir="evidence_dir", stride=2, max_frames=25)
+print(result.frame_count, result.errors)
+```
+
+## Output schema example
+
+```json
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "40c491b69de76239b23c179fb1af94a9",
+  "software_version": "0.2.20",
+  "product_milestone": "01.0 BETA",
+  "task": "surface_segmentation",
+  "asset": {
+    "asset_id": "c5448bce045b0ac14f6b426779c5a2e1e83025cf7c48d0f453a1825d5046bac6",
+    "source_name": "crack.png",
+    "sha256": "c5448bce045b0ac14f6b426779c5a2e1e83025cf7c48d0f453a1825d5046bac6",
+    "source_width": 640,
+    "source_height": 480,
+    "working_width": 640,
+    "working_height": 480,
+    "exif_orientation": 1,
+    "orientation_applied": false,
+    "color_space": "RGB",
+    "metadata_quality": "ok"
+  },
+  "quality": {
+    "status": "ok",
+    "warnings": [],
+    "task_assessment": {"surface_segmentation": {"recommendation": "accept", "reasons": []}}
+  },
+  "model": {
+    "backend": "reference_surface_baseline",
+    "identifier": "reference_surface_baseline@1",
+    "weight_digest": null,
+    "calibrated_probability": false
+  },
+  "detections": [],
+  "segmentation": {"class_id": 0, "label": "crack_candidate", "threshold": 0.5, "area_pixels": 1080, "rle": {"size": [480, 640], "counts": [], "starts_with": false}},
+  "anomalies": {"regions": [], "summary": {"candidate_count": 1, "human_review_status": "pending_review", "interpretation": "candidate_visible_anomaly_requires_human_review"}},
+  "measurements": {"available": true, "measurement_basis": "image_space_pixels", "metric_measurement": null},
+  "geospatial": {"available": false, "status": "unavailable", "reason_codes": ["missing_calibration", "missing_camera_pose"], "geometry": null, "crs": null},
+  "human_review_status": "pending_review",
+  "non_claims": ["Image-derived observations are candidate visual indicators for human review."],
+  "output_hashes": {"bundle_content": "8b2e564911a72e1a5deaf7ac64d12a3b74b1023dd503ec21f2d3b8edc7ea1fb8"}
+}
+```
+
+The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](docs/dataformat.md) for the full contract.
+
+## Performance methodology and measured results
+
+The only measured result for 0.2.20 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
+
+| Metric | Value |
+|---|---|
+| p50 | 100.57 ms |
+| p90 | 114.48 ms |
+| p95 | 121.54 ms |
+| p99 | 127.38 ms |
+| min / max | 88.94 ms / 127.38 ms |
+| mean | 101.63 ms |
+| throughput | 9.84 images/s |
+| slowest stage mean | postprocessing 50.80 ms, preprocessing 25.66 ms |
+
+Reproduce with `python scripts/runbenchmarks.py . 30 3`. This result is **not** a neural inference measurement. The 200 ms p95 objective for RF-DETR or any trained model remains **unverified**. See [docs/performance.md](docs/performance.md).
+
+## Research datasets and license status
+
+| Dataset | Reported license | Commercial status | Use in repository |
+|---|---|---|---|
+| Concrete Crack Segmentation Dataset (Ozgenel, 2019) | CC-BY-4.0 | Approved, conditional on source verification | Card only, not bundled |
+| Image-PointClouds Multimodal Crack Segmentation (Xu, 2025) | CC-BY-4.0 | Approved, conditional on source verification | Card only, not bundled |
+| SDNET2018 | CC-BY-4.0 per institutional record | Approved, conditional on source verification | Card only, not bundled |
+| MVTec AD | CC-BY-NC-SA-4.0 | Prohibited | Literature only |
+| UAVid | Reported CC-BY-NC-SA-4.0 | Prohibited | Literature only |
+
+See [research/datasetregister.md](research/datasetregister.md) and [docs/datasetgovernance.md](docs/datasetgovernance.md).
+
+## Security and privacy notes
+
+- Inputs are bounded by file size, dimensions, pixel count, and decoded bytes.
+- Signatures are checked before decode; corrupt streams fail with typed errors.
+- Evidence files are written atomically.
+- No telemetry and no automatic upload.
+- Logs avoid image contents and full tensor data; CLI errors report stage and codes.
+- Do not attach private site imagery to issues or fixtures.
+
+See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
+
+## Roadmap and changelog
+
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.20 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.20.
+
+## Citation and license
+
+Project source is Apache-2.0. Component licenses differ for weights and datasets; see [NOTICE](NOTICE) and [CITATION.cff](CITATION.cff).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The repository has one primary maintainer. Report bugs with synthetic or licensed fixtures only.

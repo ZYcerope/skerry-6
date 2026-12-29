@@ -1,0 +1,26 @@
+{
+  "dataset_id": "ozgenel_concrete_crack",
+  "display_name": "Concrete Crack Segmentation Dataset",
+  "publisher": "Mendeley Data",
+  "source_url": "https://data.mendeley.com/datasets/jwsn7tfbrp/1",
+  "doi": "10.17632/jwsn7tfbrp.1",
+  "version": "1",
+  "retrieval_date": "2026-12-29",
+  "license_id": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "commercial_use": "approved",
+  "redistribution": "attribution_required",
+  "attribution": "Ozgenel, Caglar Firat (2019), Concrete Crack Segmentation Dataset, Mendeley Data, DOI 10.17632/jwsn7tfbrp.1",
+  "capture_devices": ["handheld camera"],
+  "annotation_type": "pixel masks",
+  "label_schema": ["crack_candidate"],
+  "known_limitations": [
+    "limited surface and illumination diversity",
+    "verify license and files at download time",
+    "not representative of aerial inspection geometry"
+  ],
+  "split_method": "site-grouped split required before training",
+  "privacy_review": "completed",
+  "review_date": "2026-12-29",
+  "verified_locally": false
+}

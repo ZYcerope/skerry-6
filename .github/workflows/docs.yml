@@ -1,0 +1,19 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Documentation completeness
+        run: bash scripts/builddocs.sh
+      - name: Repository tree policy
+        run: python3 scripts/checktree.py .

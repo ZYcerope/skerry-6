@@ -1,0 +1,33 @@
+experimental schema definition
+
+fields:
+    schema_version
+    bundle_id
+    software_version
+    product_milestone
+    task
+    asset
+    quality
+    preprocessing
+    model
+    geospatial
+
+required:
+    schema_version
+    bundle_id
+    software_version
+    product_milestone
+    task
+    asset
+    quality
+    preprocessing
+    model
+    geospatial
+
+allowed_tasks:
+    object_detection
+    surface_segmentation
+    quality_only
+
+allowed_schema_version:
+    "1.0.0"
