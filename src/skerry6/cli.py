@@ -20,6 +20,7 @@ from skerry6.pipeline.runner import inspect_image, inspect_video
 from skerry6.processing.framequality import assess_frame_quality
 from skerry6.runtime.accelerators import probe_accelerators
 from skerry6.runtime.backends import probe_backends
+from skerry6.tracking.tracker import TrackerConfig
 from skerry6.utils.errors import SkerryError
 from skerry6.utils.versions import runtime_versions
 from skerry6.version import PRODUCT_MILESTONE, __version__
@@ -49,6 +50,11 @@ def _build_parser() -> argparse.ArgumentParser:
     video_parser.add_argument("--stride", type=int, default=1)
     video_parser.add_argument("--max-frames", type=int, default=25)
     video_parser.add_argument("--output-dir", default=None)
+    video_parser.add_argument("--tracking", action=argparse.BooleanOptionalAction, default=True)
+    video_parser.add_argument("--tracker-index", choices=("native", "grid", "brute"), default="native")
+    video_parser.add_argument("--iou-threshold", type=float, default=0.3)
+    video_parser.add_argument("--min-hits", type=int, default=2)
+    video_parser.add_argument("--max-misses", type=int, default=2)
 
     quality_parser = sub.add_parser("quality", help="assess image quality")
     quality_sub = quality_parser.add_subparsers(dest="quality_kind")
@@ -210,7 +216,9 @@ def _benchmark_inference(path: str, as_json: bool) -> int:
         index = min(len(ordered) - 1, max(0, int(round((p / 100.0) * (len(ordered) - 1)))))
         return round(ordered[index], 4)
     report = {
+        "software_version": __version__,
         "benchmark": "single_image_pipeline_latency",
+        "benchmark_description": "Single-image reference inspection latency measured by the CLI benchmark command",
         "benchmark_class": "full_inspection_path_cpu",
         "image": Path(image_path).name,
         "image_sha256": sha256_file(image_path),
@@ -294,12 +302,46 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(summary, indent=2, sort_keys=True))
             return 0
         if args.command == "inspect" and args.inspect_kind == "video":
-            video_result = inspect_video(args.path, InspectionConfig(), output_dir=args.output_dir, stride=args.stride, max_frames=args.max_frames)
-            payload = {"source": video_result.source, "frame_count": video_result.frame_count, "frames": video_result.frames, "errors": video_result.errors}
+            tracker_config = TrackerConfig(
+                iou_threshold=args.iou_threshold,
+                min_hits=args.min_hits,
+                max_misses=args.max_misses,
+                index_backend=args.tracker_index,
+            )
+            video_result = inspect_video(
+                args.path,
+                InspectionConfig(),
+                output_dir=args.output_dir,
+                stride=args.stride,
+                max_frames=args.max_frames,
+                tracking=args.tracking,
+                tracker_config=tracker_config,
+            )
+            payload = {
+                "source": video_result.source,
+                "frame_count": video_result.frame_count,
+                "frames": video_result.frames,
+                "errors": video_result.errors,
+                "tracking": video_result.tracking,
+            }
             if as_json:
                 _print_json(payload)
             else:
-                print(json.dumps({"source": video_result.source, "frame_count": video_result.frame_count, "errors": len(video_result.errors)}, indent=2, sort_keys=True))
+                tracking_summary = video_result.tracking or {}
+                print(
+                    json.dumps(
+                        {
+                            "source": video_result.source,
+                            "frame_count": video_result.frame_count,
+                            "errors": len(video_result.errors),
+                            "tracking_enabled": bool(tracking_summary.get("enabled")),
+                            "total_track_count": tracking_summary.get("total_track_count", 0),
+                            "confirmed_track_count": tracking_summary.get("confirmed_track_count", 0),
+                        },
+                        indent=2,
+                        sort_keys=True,
+                    )
+                )
             return 0
         if args.command == "quality" and args.quality_kind == "image":
             image, asset = load_image(args.path)

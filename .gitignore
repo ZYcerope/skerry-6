@@ -23,3 +23,9 @@ research/private/
 
 tests/fixtures/
 benchmarks/results/
+*.so
+*.dylib
+*.dll
+src/skerry6/_nativecpp.so
+src/skerry6/_nativecpp.dylib
+src/skerry6/_nativecpp.dll

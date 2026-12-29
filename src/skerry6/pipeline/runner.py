@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from skerry6.pipeline.stages import StageClock
 from skerry6.processing.framequality import assess_frame_quality
 from skerry6.processing.tiling import Tile, plan_tiles
 from skerry6.runtime.backends import probe_backends
+from skerry6.tracking.tracker import MultiObjectTracker, TrackerConfig
 from skerry6.utils.errors import PipelineError, SkerryError
 from skerry6.utils.logging import StructuredLogger
 from skerry6.utils.versions import runtime_versions
@@ -276,6 +278,35 @@ def inspect_image(
         raise PipelineError("image inspection failed", stage="runner", details={"name": source.name, "reason": type(exc).__name__}) from exc
 
 
+def _tracking_detections(bundle: dict[str, Any]) -> list[Detection]:
+    detections: list[Detection] = []
+    for item in bundle.get("detections") or []:
+        box = tuple(float(v) for v in item["box"])
+        detections.append(
+            Detection(
+                class_id=int(item["class_id"]),
+                label=str(item["label"]),
+                confidence=float(item["confidence"]),
+                box=(box[0], box[1], box[2], box[3]),
+                clipped=bool(item.get("clipped", False)),
+            )
+        )
+    if detections:
+        return detections
+    anomalies = bundle.get("anomalies") or {}
+    for region in anomalies.get("regions") or []:
+        box = tuple(float(v) for v in region["bbox_xyxy"])
+        detections.append(
+            Detection(
+                class_id=0,
+                label=str(region.get("label", "surface_region_candidate")),
+                confidence=float(region.get("anomaly_score", 0.0)),
+                box=(box[0], box[1], box[2], box[3]),
+            )
+        )
+    return detections
+
+
 def inspect_video(
     path: str | Path,
     config: InspectionConfig | None = None,
@@ -283,6 +314,8 @@ def inspect_video(
     output_dir: str | Path | None = None,
     stride: int | None = None,
     max_frames: int | None = None,
+    tracking: bool = True,
+    tracker_config: TrackerConfig | None = None,
     logger: StructuredLogger | None = None,
 ) -> VideoInspectionResult:
     from skerry6.config.settings import VideoLimits
@@ -296,24 +329,64 @@ def inspect_video(
     base_dir = Path(output_dir) if output_dir is not None else None
     if base_dir is not None:
         base_dir.mkdir(parents=True, exist_ok=True)
-    for frame in decode_frames(source, limits, stride=stride, max_frames=max_frames):
-        frame_meta = {"frame_index": frame.frame_index, "presentation_time_s": frame.presentation_time_s, "synchronization": record["synchronization"]}
-        if base_dir is not None:
-            frame_path = base_dir / f"frame_{frame.frame_index:06d}.png"
+    tracker = MultiObjectTracker(tracker_config) if tracking else None
+    temp_dir = tempfile.TemporaryDirectory() if base_dir is None else None
+    work_dir = base_dir if base_dir is not None else Path(temp_dir.name) if temp_dir is not None else Path(".")
+    try:
+        for frame in decode_frames(source, limits, stride=stride, max_frames=max_frames):
+            frame_meta: dict[str, Any] = {
+                "frame_index": frame.frame_index,
+                "presentation_time_s": frame.presentation_time_s,
+                "synchronization": record["synchronization"],
+                "dimensions": [int(frame.image_rgb.shape[1]), int(frame.image_rgb.shape[0])],
+            }
+            frame_path = work_dir / f"frame_{frame.frame_index:06d}.png"
             _save_frame(frame.image_rgb, frame_path)
             try:
-                result = inspect_image(frame_path, cfg, output_path=base_dir / f"frame_{frame.frame_index:06d}.evidence.json", logger=logger)
+                output_path = base_dir / f"frame_{frame.frame_index:06d}.evidence.json" if base_dir is not None else None
+                result = inspect_image(frame_path, cfg, output_path=output_path, logger=logger)
                 frame_meta["bundle_id"] = result.bundle["bundle_id"]
-                frame_meta["evidence_path"] = result.output_path
+                if result.output_path is not None:
+                    frame_meta["evidence_path"] = result.output_path
+                if tracker is not None:
+                    timestamp_ns = int(round(float(frame.presentation_time_s) * 1e9))
+                    active_tracks = tracker.update(_tracking_detections(result.bundle), timestamp_ns)
+                    frame_meta["tracks"] = [track.to_dict() for track in active_tracks]
+                    frame_meta["track_ids"] = [track.track_id for track in active_tracks]
             except SkerryError as exc:
                 frame_meta["error"] = exc.to_dict()
                 errors.append(frame_meta["error"])
             finally:
                 frame_path.unlink(missing_ok=True)
-        else:
-            frame_meta["dimensions"] = [int(frame.image_rgb.shape[1]), int(frame.image_rgb.shape[0])]
-        frames.append(frame_meta)
-    return VideoInspectionResult(source=record, frames=frames, frame_count=len(frames), errors=errors)
+            frames.append(frame_meta)
+    finally:
+        if temp_dir is not None:
+            temp_dir.cleanup()
+    tracking_payload: dict[str, Any] = {"enabled": False, "tracks": [], "total_track_count": 0}
+    if tracker is not None:
+        all_tracks = [track.to_dict() for track in tracker.tracks()]
+        active_tracks = [track for track in tracker.tracks() if track.status != "terminated"]
+        tracking_payload = {
+            "enabled": True,
+            "schema": "tracking_summary_v1",
+            "scope": "sequence_local_ids_not_global_identity",
+            "index": tracker.describe(),
+            "config": {
+                "iou_threshold": tracker.config.iou_threshold,
+                "min_hits": tracker.config.min_hits,
+                "max_misses": tracker.config.max_misses,
+                "class_aware": tracker.config.class_aware,
+                "max_extrapolation_s": tracker.config.max_extrapolation_s,
+            },
+            "frame_count": len(frames),
+            "total_track_count": len(all_tracks),
+            "active_track_count": len(active_tracks),
+            "confirmed_track_count": sum(1 for track in all_tracks if track["status"] == "confirmed"),
+            "lost_track_count": sum(1 for track in all_tracks if track["status"] == "lost"),
+            "terminated_track_count": sum(1 for track in all_tracks if track["status"] == "terminated"),
+            "tracks": all_tracks,
+        }
+    return VideoInspectionResult(source=record, frames=frames, frame_count=len(frames), errors=errors, tracking=tracking_payload)
 
 
 def _save_frame(image: np.ndarray, path: Path) -> None:

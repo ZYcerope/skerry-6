@@ -19,3 +19,4 @@ class VideoInspectionResult:
     frames: list[dict[str, Any]]
     frame_count: int
     errors: list[dict[str, Any]]
+    tracking: dict[str, Any] | None = None

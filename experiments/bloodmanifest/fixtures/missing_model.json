@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "bundle_id": "synthetic-missing-model",
-  "software_version": "0.2.20",
+  "software_version": "0.2.21",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {"asset_id": "synthetic"},

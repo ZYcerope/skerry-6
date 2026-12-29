@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
+from skerry6.geometry.spatialindex import BruteForceBoxIndex, GridBoxIndex
+from skerry6.runtime import cppbridge
 from skerry6.utils.errors import InputValidationError
 from skerry6.vision.detection import Detection
 from skerry6.vision.postprocess import iou
@@ -17,6 +20,9 @@ class TrackerConfig:
     max_misses: int = 2
     class_aware: bool = True
     max_extrapolation_s: float = 1.0
+    index_backend: Literal["native", "grid", "brute"] = "native"
+    cell_size: float = 64.0
+    max_index_cells: int = 100_000
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.iou_threshold <= 1.0:
@@ -27,6 +33,12 @@ class TrackerConfig:
             raise InputValidationError("max_misses must not be negative", stage="tracking")
         if self.max_extrapolation_s < 0.0:
             raise InputValidationError("max_extrapolation_s must not be negative", stage="tracking")
+        if self.index_backend not in ("native", "grid", "brute"):
+            raise InputValidationError("index_backend must be native, grid, or brute", stage="tracking")
+        if not math.isfinite(self.cell_size) or self.cell_size <= 0.0:
+            raise InputValidationError("cell_size must be positive and finite", stage="tracking")
+        if self.max_index_cells < 1:
+            raise InputValidationError("max_index_cells must be at least 1", stage="tracking")
 
 
 @dataclass
@@ -73,20 +85,27 @@ class MultiObjectTracker:
         self._tracks: dict[int, Track] = {}
         self._next_id = 1
         self._last_timestamp_ns: int | None = None
+        self._last_backend = "cpp" if self.config.index_backend == "native" and cppbridge.cpp_available() else "python"
+        self._last_candidate_count = 0
 
     def _class_compatible(self, track: Track, detection: Detection) -> bool:
         return not self.config.class_aware or track.class_id == detection.class_id
 
-    def _assign(self, active: list[Track], detections: list[Detection], dt_s: float) -> list[tuple[int, int]]:
-        candidates: list[tuple[float, int, int]] = []
-        for track in active:
-            predicted = track.predicted_box(dt_s)
-            for det_index, detection in enumerate(detections):
-                if not self._class_compatible(track, detection):
-                    continue
-                overlap = iou(predicted, detection.box)
-                if overlap >= self.config.iou_threshold:
-                    candidates.append((-overlap, track.track_id, det_index))
+    @property
+    def active_backend(self) -> str:
+        return self._last_backend
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            "index_backend": self._last_backend,
+            "requested_index_backend": self.config.index_backend,
+            "cpp_available": cppbridge.cpp_available(),
+            "last_candidate_count": self._last_candidate_count,
+            "cell_size": self.config.cell_size,
+            "max_index_cells": self.config.max_index_cells,
+        }
+
+    def _greedy(self, candidates: list[tuple[float, int, int]]) -> list[tuple[int, int]]:
         candidates.sort()
         matched_tracks: set[int] = set()
         matched_detections: set[int] = set()
@@ -98,6 +117,59 @@ class MultiObjectTracker:
             matched_detections.add(det_index)
             pairs.append((track_id, det_index))
         return pairs
+
+    def _assign_python(self, active: list[Track], detections: list[Detection], dt_s: float, backend: Literal["grid", "brute"]) -> list[tuple[int, int]]:
+        if backend == "brute":
+            index: BruteForceBoxIndex = BruteForceBoxIndex()
+        else:
+            index = GridBoxIndex(self.config.cell_size, max_query_cells=self.config.max_index_cells, prefer_native=False)
+        predicted = {track.track_id: track.predicted_box(dt_s) for track in active}
+        for track in active:
+            index.add(track.track_id, predicted[track.track_id])
+        candidates: list[tuple[float, int, int]] = []
+        for det_index, detection in enumerate(detections):
+            if self.config.iou_threshold <= 0.0:
+                candidate_ids = [track.track_id for track in active]
+            else:
+                candidate_ids = index.query(detection.box)
+            for track_id in candidate_ids:
+                track = self._tracks[track_id]
+                if not self._class_compatible(track, detection):
+                    continue
+                overlap = iou(predicted[track_id], detection.box)
+                if overlap >= self.config.iou_threshold:
+                    candidates.append((-overlap, track_id, det_index))
+        self._last_candidate_count = len(candidates)
+        self._last_backend = "python"
+        return self._greedy(candidates)
+
+    def _assign(self, active: list[Track], detections: list[Detection], dt_s: float) -> list[tuple[int, int]]:
+        if self.config.index_backend == "brute":
+            return self._assign_python(active, detections, dt_s, "brute")
+        if self.config.index_backend == "grid":
+            return self._assign_python(active, detections, dt_s, "grid")
+        if cppbridge.cpp_available():
+            predicted = [track.predicted_box(dt_s) for track in active]
+            try:
+                matches = cppbridge.greedy_assign(
+                    [track.track_id for track in active],
+                    predicted,
+                    [track.class_id for track in active],
+                    [detection.class_id for detection in detections],
+                    [detection.box for detection in detections],
+                    self.config.class_aware,
+                    self.config.iou_threshold,
+                    self.config.cell_size,
+                    self.config.max_index_cells,
+                )
+            except RuntimeError:
+                return self._assign_python(active, detections, dt_s, "grid")
+            if matches is None:
+                return self._assign_python(active, detections, dt_s, "grid")
+            self._last_candidate_count = len(matches)
+            self._last_backend = "cpp"
+            return [(track_id, det_index) for track_id, det_index, _ in matches]
+        return self._assign_python(active, detections, dt_s, "grid")
 
     def update(self, detections: list[Detection], timestamp_ns: int) -> list[Track]:
         if timestamp_ns < 0:

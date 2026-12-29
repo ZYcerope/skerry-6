@@ -2,12 +2,20 @@
 
 **Camera-First Computer Vision and Geospatial Evidence Engine**
 
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![C++](https://img.shields.io/badge/C%2B%2B-00599C?style=flat-square&logo=cplusplus&logoColor=white)](https://isocpp.org/)
+[![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![CUDA](https://img.shields.io/badge/CUDA-76B900?style=flat-square&logo=nvidia&logoColor=white)](https://developer.nvidia.com/cuda-toolkit)
+[![Shell](https://img.shields.io/badge/Shell-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
+[![Mojo](https://img.shields.io/badge/Mojo-FF4F00?style=flat-square&logo=modular&logoColor=white)](https://www.modular.com/mojo)
+
 | Field | Value |
 |---|---|
-| Software version | `0.2.20` |
+| Software version | `0.2.21` |
 | Product maturity milestone | `01.0 BETA` |
 | Snapshot date | `2026-12-29` |
-| Primary languages | Python and Rust |
+| Primary languages | Python, Rust, and C++ |
+| Optional accelerator sources | CUDA, Triton, Shell, and Mojo |
 | Experimental language | Blood (optional, pre-alpha, not verified in this snapshot) |
 | Project status | Research and development; CPU vertical slice tested |
 | Maintainer | One primary maintainer |
@@ -30,12 +38,13 @@ Supported:
 
 - One local RGB image in a tested format, with resource limits and immutable source identity.
 - Bounded decoding and frame selection for video files through optional PyAV, or for local image sequences.
+- Sequence-local multi-object tracking wired into the video pipeline and CLI, with a C++ grid box index and deterministic Python fallback.
 - Frame quality assessment with task-specific recommendations.
 - Overlap-aware tiling with deterministic source-coordinate restoration.
 - Deterministic reference surface baseline for candidate visible surface anomalies.
 - Optional RF-DETR adapter, optional compact U-Net architecture, optional ONNX/TensorRT export contracts.
 - Detection, segmentation, calibration, and generalization metrics.
-- Deterministic multi-object tracking with MOTA and IDF1 metrics, plus brute-force and grid box candidate indexes.
+- Deterministic multi-object tracking with MOTA and IDF1 metrics, plus brute-force, Python grid, and compiled C++ grid box candidate indexes.
 - Bounded frame buffer pool with leases and explicit backpressure.
 - Lazy accelerator capability report for CUDA, TensorRT, Triton, cuVS, Mojo, and ONNX Runtime.
 - Camera calibration records, distortion models, pose transforms, and image-to-plane geometry.
@@ -72,6 +81,8 @@ Outputs: JSON evidence bundle (`schema_version` `1.0.0`), optional GeoJSON for v
 |---|---|---|
 | Safe still-image ingestion | Implemented | Unit tests: limits, signatures, EXIF orientation, corrupted streams |
 | Video frame decoding | Implemented for image sequences; video file optional via PyAV | Integration tests cover sequences; PyAV not installed in this snapshot |
+| Video tracking pipeline and CLI | Implemented | Synthetic moving-crack integration test and CLI JSON test pass |
+| C++ box index and native tracker assignment | Implemented and compiled with g++ 13.3 | Native, Python grid, and brute-force parity tests pass |
 | Frame quality assessment | Implemented | Unit and regression tests for blur, exposure, glare, contrast, resolution |
 | Overlap-aware tiling and coordinate restoration | Implemented; Rust-accelerated | Python and Rust parity tests; seam regression test |
 | Candidate surface anomaly analysis | Implemented with deterministic reference baseline | Synthetic fixtures; not a trained neural model |
@@ -81,6 +92,7 @@ Outputs: JSON evidence bundle (`schema_version` `1.0.0`), optional GeoJSON for v
 | Camera calibration records | Implemented | Schema validation and distortion round-trip tests |
 | Geospatial association | Experimental | Available only with validated calibration, pose, plane, CRS, uncertainty, and control provenance |
 | Python/Rust acceleration | Experimental | Rust crate tests pass; PyO3 extension built and parity tested |
+| C++ acceleration | Implemented for box index and tracker matching | Shared library built from `native/cpp/`, loaded with ctypes, fallback tested |
 | Blood metadata experiment | Optional experimental, unverified | Compiler absent; script skips with explicit status |
 | 200 ms p95 neural inference target | Unverified | No GPU, target device, or RF-DETR weights available |
 | Reference baseline CPU latency | Measured on container CPU | 640x480 single image: p50 100.6 ms, p95 121.5 ms, mean 101.6 ms (see [docs/performance.md](docs/performance.md)) |
@@ -111,9 +123,11 @@ flowchart LR
     PY[Python package skerry6] --> REF[Pure-Python reference path]
     PY --> NTV[skerry6native PyO3 extension]
     NTV --> CORE[skerry6core Rust crate]
+    PY --> CPP[native C++ box index and tracker matcher]
     PY -. optional .-> BLD[experiments/bloodmanifest]
     REF --> OUT[Evidence bundle]
     NTV --> OUT
+    CPP --> OUT
 ```
 
 ## Model strategy and licenses
@@ -178,6 +192,12 @@ flowchart LR
 | `src/skerry6/evaluation/generalization.py` | Stratified and domain-gap analysis |
 | `src/skerry6/evaluation/reports.py` | Machine-readable evaluation reports |
 | `src/skerry6/runtime/backends.py` | Capability probing |
+| `src/skerry6/runtime/cppbridge.py` | ctypes bridge to the compiled C++ box index and matcher |
+| `src/skerry6/runtime/buffers.py` | Bounded buffer pool with leases and backpressure |
+| `src/skerry6/runtime/accelerators.py` | Lazy accelerator capability report |
+| `src/skerry6/geometry/spatialindex.py` | Brute-force, Python grid, and C++-backed grid box indexes |
+| `src/skerry6/tracking/tracker.py` | Deterministic sequence-local multi-object tracker |
+| `src/skerry6/evaluation/trackingmetrics.py` | MOTA, IDF1, and identity switch metrics |
 | `src/skerry6/runtime/native.py` | Rust extension bridge with Python fallback |
 | `src/skerry6/runtime/memory.py` | Memory budget checks |
 | `src/skerry6/runtime/device.py` | Device selection |
@@ -200,6 +220,20 @@ The Python fallback is the reference implementation. `plan_tiles` in Python uses
 </details>
 
 <details>
+<summary>C++ workspace</summary>
+
+| Path | Responsibility |
+|---|---|
+| `native/cpp/include/skerry6/boxindex.hpp` | Box, grid index, and greedy assignment interfaces |
+| `native/cpp/src/boxindex.cpp` | Exact grid box index, IoU, and deterministic greedy matching |
+| `native/cpp/src/nativecpp.cpp` | C ABI exported for ctypes loading |
+| `scripts/buildcpp.py` | Builds the shared library for the Python package |
+
+When a C++17 compiler is available, the install and CI build `skerry6/_nativecpp.so` (or the platform equivalent). When it is unavailable, `GridBoxIndex` and `MultiObjectTracker` use the Python reference path. Set `SKERRY6_FORCE_PYTHON=1` to force the fallback. The active backend is reported by `skerry6 system info` and by video tracking output.
+
+</details>
+
+<details>
 <summary>Blood experiment</summary>
 
 `experiments/bloodmanifest/` contains an isolated manifest validator experiment for Blood 0.0.26. It is not imported by the package and has no network, crypto, or TLS use. The compiler was not present in the build environment, so `scripts/checkblood.sh` reports an explicit skipped experimental status. See [experiments/bloodmanifest/README.md](experiments/bloodmanifest/README.md).
@@ -212,9 +246,10 @@ The Python fallback is the reference implementation. `plan_tiles` in Python uses
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[development]"
+python scripts/buildcpp.py
 skerry6 --version
 skerry6 system info --json
-pytest
+python -m pytest
 ```
 
 ## Optional extras
@@ -253,14 +288,17 @@ print(result.bundle["bundle_id"], result.bundle["anomalies"]["summary"])
 
 ```bash
 skerry6 inspect video frames_dir --stride 2 --max-frames 25 --output-dir evidence_dir
+skerry6 --json inspect video frames_dir --max-frames 25 --tracker-index native --iou-threshold 0.3 --min-hits 2 --max-misses 2
 ```
 
 ```python
 from skerry6.pipeline.runner import inspect_video
 
 result = inspect_video("frames_dir", output_dir="evidence_dir", stride=2, max_frames=25)
-print(result.frame_count, result.errors)
+print(result.frame_count, result.errors, result.tracking["total_track_count"])
 ```
+
+Use `--no-tracking` to disable tracking. Frames include `track_ids`, and the result includes a `tracking` payload with tracks, lifecycle counts, index backend, and configuration.
 
 ## Output schema example
 
@@ -268,7 +306,7 @@ print(result.frame_count, result.errors)
 {
   "schema_version": "1.0.0",
   "bundle_id": "40c491b69de76239b23c179fb1af94a9",
-  "software_version": "0.2.20",
+  "software_version": "0.2.21",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {
@@ -310,18 +348,18 @@ The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](
 
 ## Performance methodology and measured results
 
-The only measured result for 0.2.20 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
+The only measured result for 0.2.21 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
 
 | Metric | Value |
 |---|---|
-| p50 | 100.57 ms |
-| p90 | 114.48 ms |
-| p95 | 121.54 ms |
-| p99 | 127.38 ms |
-| min / max | 88.94 ms / 127.38 ms |
-| mean | 101.63 ms |
-| throughput | 9.84 images/s |
-| slowest stage mean | postprocessing 50.80 ms, preprocessing 25.66 ms |
+| p50 | 97.98 ms |
+| p90 | 131.65 ms |
+| p95 | 141.00 ms |
+| p99 | 147.42 ms |
+| min / max | 87.49 ms / 147.42 ms |
+| mean | 106.77 ms |
+| throughput | 9.37 images/s |
+| slowest stage mean | postprocessing 47.28 ms, preprocessing 31.23 ms |
 
 Reproduce with `python scripts/runbenchmarks.py . 30 3`. This result is **not** a neural inference measurement. The 200 ms p95 objective for RF-DETR or any trained model remains **unverified**. See [docs/performance.md](docs/performance.md).
 
@@ -350,8 +388,8 @@ See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap and changelog
 
-- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.20 with truthful status.
-- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.20.
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.21 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.21.
 
 ## Citation and license
 

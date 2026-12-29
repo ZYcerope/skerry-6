@@ -4,14 +4,14 @@
 
 | Version | Supported |
 |---|---|
-| 0.2.20 | yes |
+| 0.2.21 | yes |
 | earlier snapshots | no |
 
 ## Scope
 
 Skerry-6 treats images, videos, metadata, model manifests, and dataset cards as untrusted input.
 
-Controls implemented in 0.2.20:
+Controls implemented in 0.2.21:
 
 - Maximum file size, width, height, pixel count, and decoded byte limits.
 - Content signature checks before decode.
@@ -24,6 +24,10 @@ Controls implemented in 0.2.20:
 ## Reporting
 
 Report a vulnerability through a private channel to the maintainer. Include the affected version, a minimal synthetic reproduction, and the impact. Do not attach private site imagery or credentials.
+
+## Dependency advisory exception
+
+Pillow 13.0.0 is matched by GHSA-rr9w-vmjp-9cg9. No fixed release is published at this snapshot. The security workflow ignores only this advisory ID and continues to fail on any other finding.
 
 ## Not covered
 

@@ -47,7 +47,7 @@ class CameraCalibration(BaseModel):
     calibration_image_count: int = Field(default=0, ge=0)
     reprojection: ReprojectionStats | None = None
     tool: str = "skerry6.calibration"
-    tool_version: str = "0.2.20"
+    tool_version: str = "0.2.21"
     calibration_date: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     status: Literal["validated", "provisional", "unvalidated"] = "unvalidated"
     held_out_validation: bool = False

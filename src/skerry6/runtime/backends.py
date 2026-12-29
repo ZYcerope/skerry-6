@@ -18,21 +18,29 @@ OPTIONAL_MODULES = {
     "cuvs": "cuvs",
     "mojo": "mojo",
     "skerry6native": "skerry6native",
+    "cpp": "skerry6._nativecpp",
 }
 
 
 def probe_backends() -> dict[str, Any]:
+    from skerry6.runtime.cppbridge import cpp_available, cpp_version
+    from skerry6.runtime.native import active_tiling_backend
+
     capabilities: dict[str, Any] = {}
     for name, module_name in OPTIONAL_MODULES.items():
+        if name == "cpp":
+            capabilities[name] = {"available": cpp_available(), "version": cpp_version()}
+            continue
         try:
             module = importlib.import_module(module_name)
         except Exception:
             capabilities[name] = {"available": False, "version": None}
             continue
         capabilities[name] = {"available": True, "version": str(getattr(module, "__version__", "unknown"))}
-    from skerry6.runtime.native import active_tiling_backend
-
-    capabilities["active_geometry_backend"] = "python"
+    cpp_ready = bool(capabilities["cpp"]["available"])
+    capabilities["active_geometry_backend"] = "cpp" if cpp_ready else "python"
+    capabilities["active_boxindex_backend"] = "cpp" if cpp_ready else "python"
+    capabilities["active_tracker_backend"] = "cpp" if cpp_ready else "python"
     capabilities["active_tiling_backend"] = active_tiling_backend()
     return capabilities
 

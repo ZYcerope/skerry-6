@@ -68,7 +68,9 @@ def main() -> int:
                 stage_totals.setdefault(key, []).append(float(value))
     ordered = sorted(timings)
     report = {
+        "software_version": runtime_versions()["skerry6"],
         "benchmark": "full_inspection_path_cpu_single_image",
+        "benchmark_description": "Reference baseline CPU latency for one 640x480 inspection frame; not a neural model benchmark",
         "benchmark_class": "full_inspection_benchmark",
         "boundary": "decode, validation, quality, tiled preprocessing, reference baseline inference, postprocessing, geospatial decision, bundle validation, evidence persistence skipped",
         "image": fixture_path.name,

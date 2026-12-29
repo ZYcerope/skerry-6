@@ -1,3 +1,7 @@
+[project]
+version = "0.2.21"
+description = "Default CPU inspection and tracking settings for Skerry-6 0.2.21"
+
 [task]
 name = "surface_segmentation"
 backend = "reference"
@@ -23,3 +27,11 @@ dark_mean_luma = 40.0
 bright_mean_luma = 215.0
 min_effective_short_edge = 320
 min_effective_short_edge_thin = 640
+
+[tracking]
+enabled = true
+index_backend = "native"
+iou_threshold = 0.3
+min_hits = 2
+max_misses = 2
+cell_size = 64.0

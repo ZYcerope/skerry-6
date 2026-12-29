@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,12 +24,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[development]"
+      - name: Build C++ engine
+        run: python scripts/buildcpp.py
+      - name: Verify C++ engine
+        run: python -c "from skerry6.runtime.cppbridge import cpp_available, cpp_version; assert cpp_available(), 'C++ engine unavailable'; print(cpp_version())"
       - name: Lint
-        run: ruff check src tests
+        run: python -m ruff check src tests
       - name: Type check
         run: mypy
       - name: Test
-        run: pytest
+        run: python -m pytest
       - name: Tree policy
         run: python scripts/checktree.py .
 
@@ -36,6 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -45,14 +53,20 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
         working-directory: rust
+        env:
+          PYO3_PYTHON: python
       - name: Test
         run: cargo test --workspace
         working-directory: rust
+        env:
+          PYO3_PYTHON: python
       - name: Build Python extension
         run: |
           python -m pip install maturin
           maturin build --release --manifest-path skerry6python/Cargo.toml
         working-directory: rust
+        env:
+          PYO3_PYTHON: python
 
   blood-experiment:
     runs-on: ubuntu-latest

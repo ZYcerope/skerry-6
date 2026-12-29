@@ -1,4 +1,6 @@
 [benchmark]
+version = "0.2.21"
+description = "Single-image CPU reference inspection latency benchmark with separate hardware metadata"
 image = "benchmarks/results/benchmark_frame_640x480.png"
 iterations = 30
 warmup = 3

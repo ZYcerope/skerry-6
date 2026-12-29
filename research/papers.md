@@ -82,7 +82,7 @@ All entries below are recorded from the 2026-12-29 specification source index. R
 | PyO3 0.30.1 | 2026-10-14 | https://github.com/PyO3/pyo3/releases |
 | Maturin 1.17.1 | 2026-12-25 | https://github.com/PyO3/maturin/releases |
 
-Actual versions used in the 0.2.20 build environment are listed in `research/softwareversions.md`.
+Actual versions used in the 0.2.21 build environment are listed in `research/softwareversions.md`.
 
 ## Open research questions
 

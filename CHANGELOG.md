@@ -3,11 +3,11 @@
 Skerry-6 uses two separate labels:
 
 - Product maturity milestone: `01.0 BETA`.
-- Software version: `0.2.20` for the 2026-12-29 snapshot.
+- Software version: `0.2.21` for the 2026-12-29 snapshot.
 
 ## Truth status
 
-This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-29. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.20` corresponds to the code present in this snapshot.
+This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-29. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.21` corresponds to the code present in this snapshot.
 
 ## Version history
 
@@ -43,6 +43,35 @@ This repository was assembled as a single snapshot. It contains no Git tags or d
 | 0.2.13 | 2026-12-28 | Planned milestone | Compatibility matrix update | Tested with Python 3.12.3; see docs |
 | 0.2.14 | 2026-12-28 | Planned milestone | README architecture refresh and registers | Documentation present |
 | 0.2.20 | 2026-12-29 | Snapshot, validated locally | Deterministic multi-object tracker, tracking metrics, bounded buffer pool, brute-force and grid box indexes, lazy accelerator capability report, optional `gpu/` source track, `.gitattributes` language rules | Python and Rust suites rerun after the upgrade; see release notes below |
+| 0.2.21 | 2026-12-29 | Snapshot, validation in progress | Tracker wired into video pipeline and CLI, compiled C++17 box-index and matcher engine with ctypes bridge, synthetic video integration tests, backend and fallback verification, distinct GitHub/benchmark/config descriptions, CI fixes | Local Python and Rust checks pass; C++ parity and fallback tests pass; GPU and unavailable optional stacks remain unverified |
+
+## Release notes for 0.2.21
+
+Added:
+
+- Video pipeline tracking: `inspect_video` updates `MultiObjectTracker` on each frame using detections or anomaly regions and returns per-frame `track_ids` plus a `tracking` summary.
+- CLI tracking flags: `skerry6 inspect video` accepts `--tracking/--no-tracking`, `--tracker-index native|grid|brute`, `--iou-threshold`, `--min-hits`, and `--max-misses`.
+- C++17 engine under `native/cpp/`: exact grid box index, IoU, deterministic greedy matcher, C ABI, and ctypes bridge in `skerry6.runtime.cppbridge`.
+- Build helper `scripts/buildcpp.py` and install-time build hook for `_nativecpp.so`.
+- Tracker config options for index backend, cell size, and cell budget; active backend reported in tracker and video output.
+- Integration test for a synthetic moving crack video and CLI tracking JSON/toggle test.
+- Native C++ parity tests, zero-threshold test, cell budget test, and forced Python fallback test.
+- `native/cpp/README.md`, `experiments/README.md`, and `docs/decisions/021versionaudit.md`.
+- Language badges with logos in `README.md` for Python, C++, Rust, CUDA, Shell, and Mojo.
+
+Changed:
+
+- Software version raised to 0.2.21 across Python, Rust, manifests, workflows, fixtures, tests, and docs; 0.2.20 release notes remain historical.
+- `configs/default.toml`, `configs/benchmark.toml`, the benchmark script, and CLI benchmark reports carry distinct descriptions and 0.2.21 metadata.
+- `probe_backends` reports the compiled C++ engine and active box index and tracker backends.
+- Reference CPU benchmark rerun: p50 97.98 ms, p95 141.00 ms, mean 106.77 ms on the same container CPU class.
+- CI builds and verifies the C++ engine, pins `PYO3_PYTHON` for Rust jobs, and keeps the unfixed Pillow advisory explicitly documented.
+
+Known limitations at 0.2.21:
+
+- CUDA, TensorRT, Triton GPU, cuVS, Mojo, MAX, ONNX Runtime, PyAV, and Blood were not available in the build environment.
+- RF-DETR weights, neural latency, and the 200 ms p95 neural objective remain unverified.
+- Pillow 13.0.0 has advisory GHSA-rr9w-vmjp-9cg9 with no fixed release at snapshot time; the security workflow ignores only this ID.
 
 ## Release notes for 0.2.20
 

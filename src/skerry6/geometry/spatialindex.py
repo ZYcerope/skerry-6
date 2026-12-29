@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from skerry6.runtime import cppbridge
 from skerry6.utils.errors import InputValidationError, ResourceLimitError
 
 Box = tuple[float, float, float, float]
@@ -27,6 +28,10 @@ class BruteForceBoxIndex:
     def __init__(self) -> None:
         self._items: dict[int, Box] = {}
 
+    @property
+    def backend(self) -> str:
+        return "python"
+
     def add(self, item_id: int, box: Box) -> None:
         if item_id in self._items:
             raise InputValidationError("item_id is already indexed", stage="spatialindex", details={"item_id": item_id})
@@ -45,14 +50,17 @@ class BruteForceBoxIndex:
 
     def query(self, box: Box, *, expansion: float = 0.0) -> list[int]:
         validated = _validate_box(box, stage="spatialindex")
-        if expansion < 0.0:
+        if not math.isfinite(expansion) or expansion < 0.0:
             raise InputValidationError("expansion must not be negative", stage="spatialindex")
         query = (validated[0] - expansion, validated[1] - expansion, validated[2] + expansion, validated[3] + expansion)
         return sorted(self._candidates(query))
 
+    def stats(self) -> dict[str, Any]:
+        return {"items": len(self._items), "backend": self.backend}
+
 
 class GridBoxIndex(BruteForceBoxIndex):
-    def __init__(self, cell_size: float = 64.0, *, max_query_cells: int = 100_000) -> None:
+    def __init__(self, cell_size: float = 64.0, *, max_query_cells: int = 100_000, prefer_native: bool = True) -> None:
         super().__init__()
         if not math.isfinite(cell_size) or cell_size <= 0.0:
             raise InputValidationError("cell_size must be positive and finite", stage="spatialindex")
@@ -62,6 +70,19 @@ class GridBoxIndex(BruteForceBoxIndex):
         self.max_query_cells = max_query_cells
         self._cells: dict[tuple[int, int], set[int]] = {}
         self._item_cells: dict[int, list[tuple[int, int]]] = {}
+        self._native: Any | None = None
+        if prefer_native and cppbridge.cpp_available():
+            self._native = cppbridge.index_create(self.cell_size, self.max_query_cells)
+
+    @property
+    def backend(self) -> str:
+        return "cpp" if self._native is not None else "python"
+
+    def __del__(self) -> None:
+        handle = getattr(self, "_native", None)
+        if handle is not None:
+            cppbridge.index_destroy(handle)
+            self._native = None
 
     def _cell_range(self, box: Box) -> tuple[int, int, int, int]:
         return (
@@ -73,21 +94,40 @@ class GridBoxIndex(BruteForceBoxIndex):
 
     def _cells_for(self, box: Box) -> list[tuple[int, int]]:
         x0, y0, x1, y1 = self._cell_range(box)
-        cells = [(cx, cy) for cx in range(x0, x1 + 1) for cy in range(y0, y1 + 1)]
-        if len(cells) > self.max_query_cells:
+        width = x1 - x0 + 1
+        height = y1 - y0 + 1
+        if width <= 0 or height <= 0 or width > self.max_query_cells or height > self.max_query_cells or width * height > self.max_query_cells:
             raise ResourceLimitError("box spans too many index cells", stage="spatialindex", details={"max_query_cells": self.max_query_cells})
-        return cells
+        return [(cx, cy) for cx in range(x0, x1 + 1) for cy in range(y0, y1 + 1)]
 
     def add(self, item_id: int, box: Box) -> None:
-        super().add(item_id, box)
-        cells = self._cells_for(self._items[item_id])
+        if item_id in self._items:
+            raise InputValidationError("item_id is already indexed", stage="spatialindex", details={"item_id": item_id})
+        validated = _validate_box(box, stage="spatialindex")
+        if self._native is not None:
+            try:
+                cppbridge.index_add(self._native, item_id, validated)
+            except RuntimeError as exc:
+                raise ResourceLimitError("box spans too many index cells", stage="spatialindex", details={"max_query_cells": self.max_query_cells}) from exc
+            except ValueError as exc:
+                raise InputValidationError(str(exc), stage="spatialindex") from exc
+            self._items[item_id] = validated
+            return
+        cells = self._cells_for(validated)
+        self._items[item_id] = validated
         self._item_cells[item_id] = cells
         for cell in cells:
             self._cells.setdefault(cell, set()).add(item_id)
 
     def remove(self, item_id: int) -> None:
+        if item_id not in self._items:
+            raise KeyError(item_id)
+        if self._native is not None:
+            cppbridge.index_remove(self._native, item_id)
+            del self._items[item_id]
+            return
         cells = self._item_cells.get(item_id)
-        super().remove(item_id)
+        del self._items[item_id]
         if cells is not None:
             for cell in cells:
                 bucket = self._cells.get(cell)
@@ -99,6 +139,11 @@ class GridBoxIndex(BruteForceBoxIndex):
             del self._item_cells[item_id]
 
     def _candidates(self, query: Box) -> list[int]:
+        if self._native is not None:
+            try:
+                return cppbridge.index_query(self._native, query, 0.0)
+            except RuntimeError as exc:
+                raise ResourceLimitError("box spans too many index cells", stage="spatialindex", details={"max_query_cells": self.max_query_cells}) from exc
         found: set[int] = set()
         for cell in self._cells_for(query):
             bucket = self._cells.get(cell)
@@ -107,4 +152,7 @@ class GridBoxIndex(BruteForceBoxIndex):
         return [item_id for item_id in found if _intersects(query, self._items[item_id])]
 
     def stats(self) -> dict[str, Any]:
-        return {"items": len(self._items), "cells": len(self._cells), "cell_size": self.cell_size}
+        if self._native is not None:
+            items, cells, cell_size = cppbridge.index_stats(self._native)
+            return {"items": items, "cells": cells, "cell_size": cell_size, "backend": self.backend}
+        return {"items": len(self._items), "cells": len(self._cells), "cell_size": self.cell_size, "backend": self.backend}

@@ -21,14 +21,18 @@ jobs:
           python - <<'PY'
           import re, sys
           from pathlib import Path
-          version = "0.2.20"
+          version = "0.2.21"
           tag = "${{ github.ref_name }}"
           pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
           cargo = Path("rust/Cargo.toml").read_text(encoding="utf-8")
-          init = Path("src/skerry6/__init__.py").read_text(encoding="utf-8")
+          version_file = Path("src/skerry6/version.py").read_text(encoding="utf-8")
+          defaults = Path("configs/default.toml").read_text(encoding="utf-8")
+          benchmark = Path("configs/benchmark.toml").read_text(encoding="utf-8")
           assert f'version = "{version}"' in pyproject
           assert f'version = "{version}"' in cargo
-          assert f'__version__ = "{version}"' in init
+          assert f'__version__ = "{version}"' in version_file
+          assert f'version = "{version}"' in defaults
+          assert f'version = "{version}"' in benchmark
           if tag != f"v{version}":
               sys.stderr.write(f"tag {tag} does not match package version {version}\n")
               sys.exit(1)
@@ -41,13 +45,17 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --workspace
         working-directory: rust
+        env:
+          PYO3_PYTHON: python
       - name: Python checks
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[development]"
-          ruff check src tests
+          python scripts/buildcpp.py
+          python -c "from skerry6.runtime.cppbridge import cpp_available; assert cpp_available()"
+          python -m ruff check src tests
           mypy
-          pytest
+          python -m pytest
       - name: Build distribution
         run: |
           python -m pip install build

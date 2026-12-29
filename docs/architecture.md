@@ -43,6 +43,7 @@ flowchart TD
 
 - Python is the reference implementation and public API.
 - Rust owns deterministic tiling in the hot path through `skerry6native`; Python is the fallback and correctness oracle.
+- C++ owns box-index broad phase, IoU, and tracker matching in `native/cpp`; the shared library is optional and the Python grid and brute-force paths are the fallback and oracle.
 - The Rust extension returns plain tuples and values. It never retains Python-owned memory.
 - Blood is isolated under `experiments/bloodmanifest` and is not imported by Python or Rust.
 - Optional accelerator sources under `gpu/` are not imported by the CPU package. CUDA and Mojo files are source only and unverified; the Triton CPU reference is tested.
@@ -75,7 +76,7 @@ flowchart TD
 
 ```bash
 skerry6 inspect image PATH [--output FILE] [--task ...] [--backend ...]
-skerry6 inspect video PATH [--stride N] [--max-frames N] [--output-dir DIR]
+skerry6 inspect video PATH [--stride N] [--max-frames N] [--output-dir DIR] [--tracking|--no-tracking] [--tracker-index native|grid|brute]
 skerry6 quality image PATH
 skerry6 calibrate validate FILE
 skerry6 model list

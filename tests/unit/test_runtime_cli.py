@@ -54,6 +54,9 @@ def test_device_and_backends():
     caps = probe_backends()
     assert caps["numpy"]["available"] is True
     assert caps["active_tiling_backend"] in ("python", "rust")
+    assert caps["cpp"]["available"] is True
+    assert caps["active_boxindex_backend"] == "cpp"
+    assert caps["active_tracker_backend"] == "cpp"
 
 
 def test_native_bridge_parity_when_available():
@@ -89,7 +92,7 @@ def test_paths_and_versions(tmp_path: Path):
     assert redact_path(file_path) == "a.txt"
     assert minimum_python_ok() is True
     versions = runtime_versions()
-    assert versions["skerry6"] == "0.2.20"
+    assert versions["skerry6"] == "0.2.21"
     assert versions["python"]
 
 
@@ -107,7 +110,7 @@ def test_cli_version_and_help(capsys):
         main(["--version"])
     assert exit_info.value.code == 0
     captured = capsys.readouterr()
-    assert "0.2.20" in captured.out
+    assert "0.2.21" in captured.out
     with pytest.raises(SystemExit):
         main(["--help"])
 
@@ -116,7 +119,7 @@ def test_cli_inspect_quality_and_exit_codes(crack_png, tmp_path: Path, capsys):
     rc = main(["--json", "inspect", "image", str(crack_png), "--output", str(tmp_path / "out.json")])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["software_version"] == "0.2.20"
+    assert payload["software_version"] == "0.2.21"
     assert payload["schema_version"] == "1.0.0"
     assert (tmp_path / "out.json").exists()
     rc = main(["--json", "quality", "image", str(crack_png)])
