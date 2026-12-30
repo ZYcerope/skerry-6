@@ -10,7 +10,8 @@ The tracker keeps a sequence-local `track_id` for each object across frames. It 
 
 | Step | Behavior |
 |---|---|
-| Motion | Each track stores center velocity in pixels per second. Prediction uses the real timestamp delta capped by `max_extrapolation_s`. |
+| Motion | Each track stores center velocity in pixels per second. Prediction uses the real timestamp delta capped by `max_extrapolation_s`. `Track.predicted_trajectory(steps=1..5)` returns future boxes. |
+| Live overlay | Live camera mode draws one box per track with a class color, speed, and prediction count; colors avoid pink and black. |
 | Gating | A track and detection can match only when classes match (if `class_aware`) and IoU between predicted box and detection box is at least `iou_threshold`. |
 | Assignment | Candidate pairs are sorted by IoU descending, then track ID ascending, then detection index ascending. The first free pair is assigned. The result is deterministic. |
 | Lifecycle | States are `tentative`, `confirmed`, `lost`, `terminated`. A track becomes `confirmed` at `min_hits`. A missed confirmed track becomes `lost`. After more than `max_misses` misses it becomes `terminated` and its ID is never reused. |

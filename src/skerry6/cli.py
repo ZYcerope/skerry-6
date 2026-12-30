@@ -58,6 +58,22 @@ def _build_parser() -> argparse.ArgumentParser:
     video_parser.add_argument("--min-hits", type=int, default=2)
     video_parser.add_argument("--max-misses", type=int, default=2)
 
+    live_parser = sub.add_parser("live", help="run live camera detection and tracking")
+    live_parser.add_argument("source")
+    live_parser.add_argument("--output-dir", required=True)
+    live_parser.add_argument("--max-frames", type=int, default=25)
+    live_parser.add_argument("--stride", type=int, default=1)
+    live_parser.add_argument("--fps", type=float, default=30.0)
+    live_parser.add_argument("--task", choices=("object_detection", "surface_segmentation", "quality_only"), default="object_detection")
+    live_parser.add_argument("--backend", choices=("reference", "rfdetr"), default="reference")
+    live_parser.add_argument("--preset", choices=("fast", "balanced", "full"), default="fast")
+    live_parser.add_argument("--scan-max-edge", type=int, default=1600)
+    live_parser.add_argument("--prediction-steps", type=int, default=3)
+    live_parser.add_argument("--tracker-index", choices=("native", "grid", "brute"), default="native")
+    live_parser.add_argument("--iou-threshold", type=float, default=0.3)
+    live_parser.add_argument("--min-hits", type=int, default=2)
+    live_parser.add_argument("--max-misses", type=int, default=2)
+
     quality_parser = sub.add_parser("quality", help="assess image quality")
     quality_sub = quality_parser.add_subparsers(dest="quality_kind")
     quality_image = quality_sub.add_parser("image", help="quality report for one image")
@@ -302,6 +318,31 @@ def main(argv: list[str] | None = None) -> int:
                     "total_ms": bundle["processing_timestamps"]["total_ms"],
                 }
                 print(json.dumps(summary, indent=2, sort_keys=True))
+            return 0
+        if args.command == "live":
+            from skerry6.camera.live import run_live_camera
+
+            cfg = InspectionConfig(task=args.task, backend=args.backend, preset=args.preset, scan_max_edge=args.scan_max_edge)
+            tracker_config = TrackerConfig(
+                iou_threshold=args.iou_threshold,
+                min_hits=args.min_hits,
+                max_misses=args.max_misses,
+                index_backend=args.tracker_index,
+            )
+            payload = run_live_camera(
+                args.source,
+                args.output_dir,
+                config=cfg,
+                max_frames=args.max_frames,
+                stride=args.stride,
+                fps=args.fps,
+                prediction_steps=args.prediction_steps,
+                tracker_config=tracker_config,
+            )
+            if as_json:
+                _print_json(payload)
+            else:
+                print(json.dumps({"frame_count": payload["frame_count"], "errors": len(payload["errors"]), "output_dir": args.output_dir}, indent=2, sort_keys=True))
             return 0
         if args.command == "inspect" and args.inspect_kind == "video":
             tracker_config = TrackerConfig(

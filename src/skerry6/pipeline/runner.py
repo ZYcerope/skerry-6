@@ -53,7 +53,12 @@ def _now() -> str:
 
 def _tile_probabilities(image: np.ndarray, baseline: ClassicalSurfaceBaseline, config: InspectionConfig) -> tuple[np.ndarray, list[dict[str, Any]]]:
     height, width = image.shape[0], image.shape[1]
-    tiles: list[Tile] = plan_tiles(width, height, config.tiling.tile_size, config.tiling.overlap, config.tiling.max_tiles)
+    tile_size = config.tiling.tile_size
+    overlap = config.tiling.overlap
+    if height * width > 16_000_000:
+        tile_size = max(tile_size, 1280)
+        overlap = 0
+    tiles: list[Tile] = plan_tiles(width, height, tile_size, overlap, config.tiling.max_tiles)
     tile_maps: list[dict[str, Any]] = []
     workers = min(4, os.cpu_count() or 1) if len(tiles) > 4 else 1
     if workers > 1:
@@ -181,8 +186,19 @@ def inspect_image(
             image, asset = load_image(source, cfg.resources, apply_orientation_flag=cfg.apply_orientation, preview_max_edge=preview_max_edge)
         asset_id = asset["asset_id"]
         with log.stage("inspect_image", asset_id=asset_id):
+            quality_image = image
+            quality_proxy_scale = 1
+            pixels = image.shape[0] * image.shape[1]
+            if pixels > 32_000_000:
+                quality_proxy_scale = 4
+            elif pixels > 16_000_000:
+                quality_proxy_scale = 2
+            if quality_proxy_scale != 1:
+                quality_image = image[::quality_proxy_scale, ::quality_proxy_scale]
             with clock.measure("quality"):
-                quality = assess_image_quality(image, cfg.quality, task=cfg.task)
+                quality = assess_image_quality(quality_image, cfg.quality, task=cfg.task)
+            if quality_proxy_scale != 1:
+                quality["quality_proxy_scale"] = quality_proxy_scale
             segmentation_payload: dict[str, Any] | None = None
             anomalies_payload: dict[str, Any] | None = None
             measurements_payload: dict[str, Any] | None = None

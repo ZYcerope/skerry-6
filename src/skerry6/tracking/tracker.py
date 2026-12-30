@@ -61,6 +61,15 @@ class Track:
         dy = self.velocity_xy[1] * dt_s
         return (self.box[0] + dx, self.box[1] + dy, self.box[2] + dx, self.box[3] + dy)
 
+    def predicted_trajectory(self, steps: int = 5, frame_interval_s: float = 1.0 / 30.0) -> list[dict[str, Any]]:
+        if steps < 1 or frame_interval_s <= 0.0:
+            return []
+        trajectory: list[dict[str, Any]] = []
+        for step in range(1, steps + 1):
+            box = self.predicted_box(step * frame_interval_s)
+            trajectory.append({"step": step, "frame_interval_s": round(frame_interval_s, 6), "box_xyxy": [round(float(value), 3) for value in box]})
+        return trajectory
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "track_id": self.track_id,
@@ -75,6 +84,7 @@ class Track:
             "first_seen_ns": self.first_seen_ns,
             "last_seen_ns": self.last_seen_ns,
             "velocity_px_per_s": [round(float(v), 4) for v in self.velocity_xy],
+            "predicted_boxes": self.predicted_trajectory(),
             "history": list(self.history),
         }
 

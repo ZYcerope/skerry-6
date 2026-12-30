@@ -138,4 +138,16 @@ Reproduce:
 python scripts/benchmarklargeimages.py . 3 1
 python scripts/testinternetimages.py . --source picsum --count 1000 --workers 10 --preset fast
 python scripts/testinternetimages.py . --source wikimedia --count 30 --thumb-width 1920 --workers 1 --preset fast
+python scripts/benchmark48mp.py .
+python scripts/testinternetimages.py . --source wikimedia --count 1000 --workers 4 --preset fast
 ```
+
+Additional measured runs:
+
+| Run | Images | Processed / failed | Per-image p50 | Per-image p95 | Total wall |
+|---|---:|---:|---:|---:|---:|
+| Synthetic 48 MP JPEG, fast | 1 | 1 / 0 | 203 ms total | 223 ms total | 0.22 s |
+| Synthetic 48 MP JPEG, balanced | 1 | 1 / 0 | 3.30 s total | 3.97 s total | 3.97 s |
+| Wikimedia 320 px thumbnail, fast, 4 workers | 1000 | 995 / 5 | 11.46 ms | 27.42 ms | 820.97 s |
+
+The 48 MP fast path downscales to 1600 px and records `preview_applied`, `preview_max_edge`, and `working_scale`. The balanced path keeps full resolution and is the accuracy path; it measured 3.30-3.97 s on the 2 vCPU sandbox. Live camera mode defaults to `fast` and writes annotated frames with track speeds and 1-5 frame predictions.
