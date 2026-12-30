@@ -8,7 +8,7 @@ from typing import Any
 
 def runtime_versions() -> dict[str, Any]:
     versions: dict[str, Any] = {
-        "skerry6": "0.2.23",
+        "skerry6": "0.2.24",
         "python": platform.python_version(),
         "implementation": platform.python_implementation(),
         "platform": platform.platform(),

@@ -1,8 +1,8 @@
-# Inspection quality, tiling, and defect evidence (v0.2.23)
+# Inspection quality, tiling, and defect evidence (v0.2.24)
 
 ## Scope
 
-Skerry-6 v0.2.23 is a camera-first inspection core for fixed infrastructure assets. It turns permitted images and survey records into reviewable visual evidence. It is not a flight controller, navigation stack, surveillance platform, or safety-certification tool. It does not infer identity, track or predict moving people or vehicles, or measure crack depth, subsurface condition, or structural capacity from ordinary RGB images.
+Skerry-6 v0.2.24 is a camera-first inspection core for fixed infrastructure assets. It turns permitted images and survey records into reviewable visual evidence. It is not a flight controller, navigation stack, surveillance platform, or safety-certification tool. It does not infer identity, track or predict moving people or vehicles, or measure crack depth, subsurface condition, or structural capacity from ordinary RGB images.
 
 ## Image quality gate
 

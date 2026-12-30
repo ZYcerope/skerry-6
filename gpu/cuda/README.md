@@ -9,4 +9,4 @@ Files:
 - `include/skerry6/kernels.cuh`: C entry declarations.
 - `src/preprocess.cu`: RGB uint8 HWC to normalized float32 CHW kernel.
 
-Status: not compiled and not tested in 0.2.23. No build was attempted because the build environment has no CUDA toolkit or NVIDIA device. The kernel launch is not wired into the Python runtime.
+Status: not compiled and not tested in 0.2.24. No build was attempted because the build environment has no CUDA toolkit or NVIDIA device. The kernel launch is not wired into the Python runtime.

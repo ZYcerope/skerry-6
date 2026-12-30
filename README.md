@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Software version | `0.2.23` |
+| Software version | `0.2.24` |
 | Product maturity milestone | `01.0 BETA` |
 | Snapshot date | `2026-12-29` |
 | Primary languages | Python, Rust, and C++ |
@@ -138,8 +138,8 @@ flowchart LR
 |---|---|---|---|---|---|
 | Object detection | RF-DETR Nano/Small/Medium/Large | Experimental adapter | Apache-2.0 | Apache-2.0 (official table) | Generic COCO detector; not trained on surface anomalies |
 | Object detection | RF-DETR Atto/Femto/Pico/XL/2XL/NAS | Disabled by default | Apache-2.0 | Roboflow Platform Model License | Commercial self-hosting requires review |
-| Thin surface segmentation | Compact U-Net baseline | Experimental architecture | Apache-2.0 | Project-owned | No trained checkpoint |
-| Surface candidate baseline | Deterministic ridge baseline | Implemented reference | Apache-2.0 | Not applicable | Classical image processing, not a learned model |
+| Thin surface segmentation | Compact U-Net baseline | Experimental architecture | PolyForm-Noncommercial-1.0.0 | Project-owned | No trained checkpoint |
+| Surface candidate baseline | Deterministic ridge baseline | Implemented reference | PolyForm-Noncommercial-1.0.0 | Not applicable | Classical image processing, not a learned model |
 | Promptable refinement | SAM 2 | Planned optional | Apache-2.0 | Apache-2.0 | Not bundled, not evaluated |
 | Anomaly detection | Anomalib baselines | Planned optional | Apache-2.0 | Per-checkpoint audit | Not bundled, not evaluated |
 | Excluded | YOLO family / ultralytics | Not supported | Not applicable | Not applicable | Rejected by manifest policy |
@@ -308,7 +308,7 @@ Use `--no-tracking` to disable tracking. Frames include `track_ids`, and the res
 {
   "schema_version": "1.0.0",
   "bundle_id": "40c491b69de76239b23c179fb1af94a9",
-  "software_version": "0.2.23",
+  "software_version": "0.2.24",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {
@@ -350,7 +350,7 @@ The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](
 
 ## Performance methodology and measured results
 
-Measured results for 0.2.23 include the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations, plus synthetic stage latency for the quality gate, photometric normalization, repeat-survey registration, tiling reconstruction, defect metrics, and condition trend (see [docs/performance.md](docs/performance.md)).
+Measured results for 0.2.24 include the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations, plus synthetic stage latency for the quality gate, photometric normalization, repeat-survey registration, tiling reconstruction, defect metrics, and condition trend (see [docs/performance.md](docs/performance.md)).
 
 | Metric | Value |
 |---|---|
@@ -400,19 +400,25 @@ See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap and changelog
 
-- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.23 with truthful status.
-- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.23.
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.24 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.24.
 
 ## Citation and license
 
-Project source is Apache-2.0. Component licenses differ for weights and datasets; see [NOTICE](NOTICE) and [CITATION.cff](CITATION.cff).
+Project source is PolyForm Noncommercial 1.0.0. It permits noncommercial purposes only. Component licenses differ for third-party code, weights and datasets; see [LICENSE](LICENSE), [NOTICE](NOTICE), [docs/licensing.md](docs/licensing.md) and [CITATION.cff](CITATION.cff).
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The repository has one primary maintainer. Report bugs with synthetic or licensed fixtures only.
 
-## v0.2.23 inspection foundation
+## v0.2.24 inspection foundation
 
 This release extends the existing modules for camera-first inspection of fixed infrastructure assets. It adds an image quality gate with deterministic trace and task recommendations, photometric normalization with prediction-difference tolerance, overlapping tile records with inverse mapping and deterministic mask reconstruction, a versioned 14-label visual defect taxonomy, score calibration with insufficient-sample gates, a reference anomaly baseline and fail-closed anomalib adapter, a defect segmenter and `DefectFinding` records, deterministic model profile selection, model provenance, evidence completeness validation, ground sampling distance and uncertainty propagation, relative-versus-absolute accuracy classification, repeat-survey registration and `AssetChangeRecord` comparison, Theil-Sen and linear condition-trend baselines with mandatory human review, and defect/change/latency metrics. See [docs/inspectionquality.md](docs/inspectionquality.md), [docs/modelcards.md](docs/modelcards.md), [docs/licensing.md](docs/licensing.md), and [docs/decisions/023versionaudit.md](docs/decisions/023versionaudit.md).
 
 No trained weights, accelerators, GPU stacks, or real-world infrastructure datasets were available locally. The reference baselines are deterministic screening tools, not certified inspection models. Repeat-survey comparison applies to fixed assets only; moving-entity tracking and trajectory prediction are not added. All consequential findings require qualified human review.
+
+## License and internet image tests (v0.2.24)
+
+Skerry-6 source is licensed under the PolyForm Noncommercial License 1.0.0. Commercial use is not permitted. The `Required Notice: Copyright 2026 Skerry-6 Maintainer` line and the license URL are kept in `LICENSE` and `NOTICE`. Third-party dependencies, weights, and datasets keep their own licenses.
+
+`tests/unit/test_bulkimages.py` runs the quality gate over 1,200 generated synthetic images, a determinism batch, 24 full pipeline bundle checks, and license consistency checks without network access. `scripts/testinternetimages.py` is an optional explicit network test for internet images: Wikimedia Commons mode filters to libre licenses (CC0, public domain, CC BY, CC BY-SA; NC and ND excluded), while `--source picsum` uses seeded Lorem Picsum thumbnails. It downloads temporary 320 px thumbnails, records failure and latency data in ignored local reports, and deletes the images. No images are committed or fetched at runtime. Internet runs measure ingestion robustness and latency only; thumbnail resolution triggers `request_recapture` on all processed images and does not measure defect accuracy. See [docs/decisions/024versionaudit.md](docs/decisions/024versionaudit.md) for measured counts and limits.

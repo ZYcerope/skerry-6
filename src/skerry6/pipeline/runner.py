@@ -246,7 +246,7 @@ def inspect_image(
             model_provenance = build_model_provenance(
                 architecture=str(model_payload.get("backend", "none")),
                 model_version=str(model_payload.get("identifier", "none")),
-                code_license="Apache-2.0",
+                code_license="PolyForm-Noncommercial-1.0.0",
                 weight_license="no_weights_reference_baseline" if model_payload.get("backend") == "reference_surface_baseline" else "not_applicable_no_weights_bundled",
                 preprocessor_version=str(preprocessing_payload.get("transform_id", "none")),
                 commercial_review_status="approved_reference_only",

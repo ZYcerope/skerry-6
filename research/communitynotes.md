@@ -23,4 +23,4 @@ Record thread URL, date, community, exact question, number of relevant replies, 
 
 ## Current status
 
-No community observations have been collected yet for 0.2.23.
+No community observations have been collected yet for 0.2.24.

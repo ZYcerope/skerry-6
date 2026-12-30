@@ -1,4 +1,4 @@
-__version__ = "0.2.23"
+__version__ = "0.2.24"
 PRODUCT_MILESTONE = "01.0 BETA"
 SNAPSHOT_DATE = "2026-12-30"
 SCHEMA_VERSION = "1.0.0"

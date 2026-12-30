@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "Cite Skerry-6 when using it in research."
 title: "Skerry-6: Camera-First Computer Vision and Geospatial Evidence Engine"
-version: 0.2.23
+version: 0.2.24
 date-released: 2026-12-30
-license: Apache-2.0
+license: PolyForm-Noncommercial-1.0.0
 type: software
 authors:
   - name: "Skerry-6 Maintainer"

@@ -46,8 +46,40 @@ This repository was assembled as a single snapshot. It contains no Git tags or d
 | 0.2.21 | 2026-12-29 | Historical snapshot | Tracker wired into video pipeline and CLI, compiled C++17 box-index and matcher engine with ctypes bridge, synthetic video integration tests, backend and fallback verification, distinct GitHub/benchmark/config descriptions, CI fixes | Local Python and Rust checks pass; C++ parity and fallback tests pass; GPU and unavailable optional stacks remain unverified |
 | 0.2.22 | 2026-12-30 | Snapshot, validated locally | Synthetic tracker index benchmark with 5-run variance check, optimized C++23 greedy matcher, Python 3.15 target metadata and CI matrix, version alignment | Python and C++ parity tests pass locally on Python 3.12.3; tracker benchmark mean 40.06 ms native vs 109.36 ms Python grid vs 157.00 ms brute; Python 3.15 and GPU stacks unverified locally |
 | 0.2.23 | 2026-12-30 | Snapshot, validated locally | Camera-first fixed-asset inspection foundation: image quality gate with deterministic trace, photometric normalization with prediction diff, overlapping tile records and mask reconstruction, versioned defect taxonomy, Platt score calibration with sample gates, fail-closed anomaly adapter and reference baseline, defect segmenter and findings, model profile resource policy, model provenance, evidence completeness validation, GSD/uncertainty and accuracy classification, repeat-survey registration and change records, Theil-Sen/linear condition trend baselines, defect/change/latency metrics, synthetic inspection stage benchmark | Local Python 3.12.3 pytest, strict mypy, ruff, C++23 build and parity checks pass; Rust extension parity skipped because not installed; GPU, Triton, Mojo, trained weights, anomalib and Python 3.15 unverified locally |
+| 0.2.24 | 2026-12-30 | Snapshot, validated locally | Project source license changed to PolyForm Noncommercial License 1.0.0 with Required Notice; explicit internet image test script for Wikimedia Commons open-license thumbnails and seeded Lorem Picsum thumbnails; offline bulk synthetic tests over 1,200 generated images plus determinism and 24-pipeline-bundle checks; local internet run processed 1,000 seeded images with 0 failures and a partial 157-image Wikimedia Commons subset before HTTP 429 rate limiting | Local pytest, strict mypy, ruff, C++23 build, tree check, license audit pass; internet runs are thumbnail robustness and latency tests only; no GPU, trained weights, Python 3.15, or full-resolution field accuracy verified |
 
-## Release notes for 0.2.23
+## Release notes for 0.2.24
+
+Added:
+
+- `scripts/testinternetimages.py`: explicit optional network test that downloads temporary 320 px thumbnails, runs the quality gate and CPU inspection pipeline, records attribution metadata and failure codes, and deletes the images. Wikidata/Wikimedia mode filters to CC0, public domain, CC BY, and CC BY-SA with NC/ND excluded and paced requests; `--source picsum` uses seeded Lorem Picsum thumbnails for generic internet robustness and latency testing.
+- `tests/unit/test_bulkimages.py`: 1,200 synthetic quality-gate cases, determinism batch, 24 full pipeline bundle completeness checks, and project license consistency checks.
+- `docs/decisions/024versionaudit.md` audit record with measured internet-test counts and limitations.
+
+Changed:
+
+- Project source license changed from Apache-2.0 to PolyForm Noncommercial License 1.0.0. `LICENSE` contains the official plain text plus `Required Notice: Copyright 2026 Skerry-6 Maintainer`; `NOTICE`, `README.md`, `pyproject.toml`, `CITATION.cff`, `rust/Cargo.toml`, `docs/licensing.md`, `docs/modelcards.md`, and project-owned code-license metadata updated.
+- Version raised to `0.2.24` across Python, C++ version string, Rust metadata, workflows, configs, fixtures, tests, and active documentation.
+
+Compatibility:
+
+- Third-party dependencies, model weights, and datasets keep their own licenses; no third-party license changed. Evidence schema remains `1.0.0`.
+- The internet test is optional and is not part of the required test path. No internet images are committed or fetched at runtime.
+
+Security and governance:
+
+- Internet test images are downloaded only to a temporary directory and deleted after processing. Report metadata stays local under ignored `benchmarks/results/`. Only free-license Wikimedia Commons records or seeded Lorem Picsum thumbnails are accepted; no private images are requested.
+
+Known limitations:
+
+- Internet runs used 320 px thumbnails. All processed images were flagged `request_recapture` because thumbnail resolution is below the configured thin-surface resolution gate. These runs measure ingestion robustness and pipeline latency, not defect accuracy or full-resolution image quality.
+- Wikimedia Commons rate-limited the sandbox with HTTP 429; the full 1,000-image Wikimedia run did not complete. The 1,000-image run used seeded Lorem Picsum thumbnails instead, and the partial 157-image Wikimedia subset is recorded locally.
+- No trained weights, GPU stacks, Rust extension, Python 3.15 runtime, or licensed field dataset were verified.
+
+Validation:
+
+- Local Python 3.12.3 and g++ 13.3.0: pytest, strict mypy, ruff, repository tree check, license audit, C++23 build, synthetic stage benchmark, and the 1,000-image internet robustness run executed; see `docs/decisions/024versionaudit.md`.
+
 
 Added:
 

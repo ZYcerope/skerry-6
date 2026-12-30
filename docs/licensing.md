@@ -1,4 +1,6 @@
-# Licensing and dependency decisions (v0.2.23)
+# Licensing and dependency decisions (v0.2.24)
+
+Project source license: PolyForm Noncommercial 1.0.0 (see LICENSE). Commercial use of the project source is not permitted. Third-party dependencies, model weights, and datasets keep their own licenses; no weight or dataset is relicensed by the project change. The PolyForm notice requirement is satisfied by keeping LICENSE and the Required Notice line with copies of the software.
 
 ## Runtime dependency inventory
 
@@ -14,6 +16,7 @@
 | ONNX / ONNX Runtime | optional extra `export` | Not installed locally; Apache-2.0 / MIT |
 | rfdetr | optional extra `detection` | Not installed locally; Apache-2.0 package, variant weight licenses differ |
 | pytest, ruff, mypy, hypothesis | development only | Present in local environment |
+| Skerry-6 project source | LICENSE | PolyForm Noncommercial 1.0.0 only; commercial use is not permitted |
 | C++ compiler | g++ 13.3.0, C++23 | Local build verified |
 | Rust toolchain | pinned in `rust/rust-toolchain.toml` | Extension not installed in local run |
 
@@ -41,3 +44,9 @@ Optional accelerator implementations remain outside the required install: CUDA, 
 ## Generated evidence and reports
 
 Evidence bundles include non-claims, model provenance, quality warnings, uncertainty, and human-review state. Benchmark reports are local artifacts under `benchmarks/results/` and are ignored by Git. Performance and accuracy claims are valid only for the named workload and hardware in each report.
+
+## Internet test images (v0.2.24)
+
+`scripts/testinternetimages.py` is an explicit, optional network test. It downloads only CC0, public domain, CC BY, or CC BY-SA thumbnails from Wikimedia Commons, excludes NC and ND licenses, stores attribution metadata in a local ignored report, and deletes the temporary images after processing. It does not add images to the repository or to any runtime path. The project itself is noncommercial under PolyForm Noncommercial 1.0.0.
+
+Picsum mode of `scripts/testinternetimages.py` uses seeded Lorem Picsum thumbnails, which are served from Unsplash source photos under the Unsplash License. They are downloaded only for temporary robustness and latency testing, deleted after processing, not committed, and not shipped or used in any runtime path. The test report records this source label per image.

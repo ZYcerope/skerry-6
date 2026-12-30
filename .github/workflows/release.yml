@@ -21,7 +21,7 @@ jobs:
           python - <<'PY'
           import re, sys
           from pathlib import Path
-          version = "0.2.23"
+          version = "0.2.24"
           tag = "${{ github.ref_name }}"
           pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
           cargo = Path("rust/Cargo.toml").read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "bundle_id": "synthetic-bad-task",
-  "software_version": "0.2.23",
+  "software_version": "0.2.24",
   "product_milestone": "01.0 BETA",
   "task": "flight_control",
   "asset": {"asset_id": "synthetic"},

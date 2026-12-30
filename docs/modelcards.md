@@ -1,4 +1,4 @@
-# Model cards (v0.2.23)
+# Model cards (v0.2.24)
 
 No trained model checkpoint is shipped in this repository. The cards below describe the reference baselines present in the code and the candidate models that are gated by license review and explicit model manifests. No accuracy claim is made for infrastructure defects.
 
@@ -9,7 +9,7 @@ No trained model checkpoint is shipped in this repository. The cards below descr
 - Architecture: local-contrast dark-ridge response with a logistic map (`skerry6.models.unetbaseline.ClassicalSurfaceBaseline`), plus a local-deviation reference anomaly baseline.
 - Source repository: local code only.
 - Checkpoint digest: none; no weights.
-- Code license: Apache-2.0. Weight license: `no_weights_reference_baseline`.
+- Code license: PolyForm-Noncommercial-1.0.0. Weight license: `no_weights_reference_baseline`.
 - Dataset provenance: none; the baseline is not trained.
 - Input: RGB uint8 image, arbitrary size; pipeline tiles at 640 with overlap 96 by default.
 - Output: probability map in [0, 1], binary mask at threshold, candidate regions, image-space pixel measurements only.
@@ -42,7 +42,7 @@ No trained model checkpoint is shipped in this repository. The cards below descr
 - Non-goals: calibrated defect probability, defect classification, engineering diagnosis.
 - Architecture: local mean/standard-deviation deviation score map (`ReferenceAnomalyBaseline`).
 - Checkpoint digest: none; no weights.
-- Code license: Apache-2.0. Weight license: none (reference code).
+- Code license: PolyForm-Noncommercial-1.0.0. Weight license: none (reference code).
 - Output: uncalibrated score map; threshold provenance required when used through `AnomalibAdapter`.
 - Evaluation: synthetic/unit tests only.
 - Limitations: scores are not defect probabilities; thresholds require per-material/per-camera validation.
