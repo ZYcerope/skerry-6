@@ -3,11 +3,11 @@
 Skerry-6 uses two separate labels:
 
 - Product maturity milestone: `01.0 BETA`.
-- Software version: `0.2.22` for the 2026-12-30 snapshot.
+- Software version: `0.2.23` for the 2026-12-30 snapshot.
 
 ## Truth status
 
-This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-30. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.22` corresponds to the code present in this snapshot.
+This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-30. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.23` corresponds to the code present in this snapshot.
 
 ## Version history
 
@@ -45,8 +45,45 @@ This repository was assembled as a single snapshot. It contains no Git tags or d
 | 0.2.20 | 2026-12-29 | Snapshot, validated locally | Deterministic multi-object tracker, tracking metrics, bounded buffer pool, brute-force and grid box indexes, lazy accelerator capability report, optional `gpu/` source track, `.gitattributes` language rules | Python and Rust suites rerun after the upgrade; see release notes below |
 | 0.2.21 | 2026-12-29 | Historical snapshot | Tracker wired into video pipeline and CLI, compiled C++17 box-index and matcher engine with ctypes bridge, synthetic video integration tests, backend and fallback verification, distinct GitHub/benchmark/config descriptions, CI fixes | Local Python and Rust checks pass; C++ parity and fallback tests pass; GPU and unavailable optional stacks remain unverified |
 | 0.2.22 | 2026-12-30 | Snapshot, validated locally | Synthetic tracker index benchmark with 5-run variance check, optimized C++23 greedy matcher, Python 3.15 target metadata and CI matrix, version alignment | Python and C++ parity tests pass locally on Python 3.12.3; tracker benchmark mean 40.06 ms native vs 109.36 ms Python grid vs 157.00 ms brute; Python 3.15 and GPU stacks unverified locally |
+| 0.2.23 | 2026-12-30 | Snapshot, validated locally | Camera-first fixed-asset inspection foundation: image quality gate with deterministic trace, photometric normalization with prediction diff, overlapping tile records and mask reconstruction, versioned defect taxonomy, Platt score calibration with sample gates, fail-closed anomaly adapter and reference baseline, defect segmenter and findings, model profile resource policy, model provenance, evidence completeness validation, GSD/uncertainty and accuracy classification, repeat-survey registration and change records, Theil-Sen/linear condition trend baselines, defect/change/latency metrics, synthetic inspection stage benchmark | Local Python 3.12.3 pytest, strict mypy, ruff, C++23 build and parity checks pass; Rust extension parity skipped because not installed; GPU, Triton, Mojo, trained weights, anomalib and Python 3.15 unverified locally |
 
-## Release notes for 0.2.22
+## Release notes for 0.2.23
+
+Added:
+
+- Camera-first fixed-infrastructure inspection modules inside existing folders: quality gate with deterministic processing trace and task recommendations, photometric normalization with original/derived digests and prediction-difference checking, repeat-survey phase-correlation registration with registered/uncertain/failed states, tile records with inverse mapping and deterministic mask reconstruction, versioned 14-label visual defect taxonomy, score calibration with insufficient-sample gates and ECE/Brier/reliability bins, reference anomaly baseline and fail-closed anomalib adapter, defect segmenter and `DefectFinding` records, deterministic model profiles and resource selection, model provenance builder, evidence completeness validation, GSD and metric uncertainty propagation, relative-versus-absolute accuracy classification, control-point validation, fixed-asset change records with registration gating, Theil-Sen and linear condition-trend baselines with mandatory human review, and defect/change/latency metrics.
+- Public evidence models in `evidence/records.py`: `InspectionRequest`, `ImageQualityReport`, `DefectFinding`, `AssetChangeRecord`, `ConditionTrendEstimate`, `ModelProvenance`, and `GeospatialEvidence`; `EvidenceBundleModel` remains backward compatible.
+- `scripts/benchmarkinspection.py` and synthetic CPU stage benchmark results documented in `docs/performance.md`.
+- Documentation: `docs/inspectionquality.md`, `docs/modelcards.md`, `docs/licensing.md`, and `docs/decisions/023versionaudit.md`.
+
+Changed:
+
+- Version raised to `0.2.23` across Python, C++, Rust metadata, workflows, configs, fixtures, tests, and active docs. C++ engine rebuilt with `g++ -std=c++23` and reports version `0.2.23`.
+- Pipeline quality record now includes the extended quality signals, reason codes, calibration status, and processing trace; model provenance is attached to bundles.
+
+Security:
+
+- Anomalib adapter fails closed without an injected validated scorer and declared threshold provenance. Evidence validation rejects incomplete bundles and contradictory CRS metadata. Quality gate exposes explicit rejection reason codes before inference.
+
+Compatibility:
+
+- Evidence schema version remains `1.0.0`; new quality and bundle fields are additive. Python requirement remains `>=3.11` with 3.15 target metadata. Rust and C++ public functions keep existing signatures.
+
+Documentation:
+
+- Model cards record intended tasks, non-goals, missing checkpoint digests, license status, and unverified stacks. No trillion-per-millisecond, crack-depth, subsurface, or structural-safety claim is made.
+
+Known limitations:
+
+- Reference baselines are not trained neural models. RF-DETR, anomalib/EfficientAD/PatchCore/FastFlow/PaDiM, SAM 2, and DINOv3 were not installed, evaluated, or licensed for shipment locally; no weights are bundled.
+- GPU stacks (CUDA, TensorRT, Triton, Mojo), Rust extension, Python 3.15, and real-world infrastructure datasets remain unverified in the local sandbox.
+- Registration is translation-only; condition trends and calibration are validated on synthetic/unit fixtures only and require domain validation. Human review is mandatory for consequential findings.
+- Stage benchmark numbers are single-run synthetic CPU measurements on an unnamed container and do not measure neural inference or field accuracy.
+
+Validation:
+
+- Local Python 3.12.3 and g++ 13.3.0: pytest, strict mypy, ruff, repository tree check, license audit, C++23 build, and synthetic benchmark all executed; see `docs/decisions/023versionaudit.md`.
+
 
 Added:
 

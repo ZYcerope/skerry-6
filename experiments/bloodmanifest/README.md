@@ -7,7 +7,7 @@ Isolated experimental component for the Blood language. It validates small offli
 - Experimental and optional. Not imported by the `skerry6` Python package.
 - Not required for installation, inference, geospatial work, or evidence export.
 - Blood 0.0.26 (released 2026-12-28, pre-alpha) is the pinned compiler target.
-- The Blood compiler is not installed in the build sandbox used for 0.2.22. The `.blood` sources have not been compiled or executed. The experiment is therefore marked **not verified**.
+- The Blood compiler is not installed in the build sandbox used for 0.2.23. The `.blood` sources have not been compiled or executed. The experiment is therefore marked **not verified**.
 
 ## Boundary
 

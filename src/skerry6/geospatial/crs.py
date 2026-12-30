@@ -49,6 +49,71 @@ def parse_crs(identifier: str) -> CRSReference:
     raise GeospatialError("CRS identifier is not a supported EPSG code or WKT definition", stage="crs", details={"identifier": identifier[:64]})
 
 
+CRS_AXIS_ORDERS: dict[str, str] = {
+    "EPSG:4326": "latitude_longitude_authority_order",
+    "EPSG:3857": "easting_northing",
+}
+
+
+def crs_metadata(identifier: str) -> dict[str, Any]:
+    reference = parse_crs(identifier)
+    axis_order = CRS_AXIS_ORDERS.get(reference.identifier)
+    if axis_order is None:
+        axis_order = "easting_northing" if reference.kind == "projected" else "unknown"
+    return {
+        "identifier": reference.identifier,
+        "kind": reference.kind,
+        "units": reference.units,
+        "axis_order": axis_order,
+        "horizontal_datum": "WGS84" if reference.identifier in ("EPSG:4326", "EPSG:3857") else ("unknown" if reference.kind != "unknown" else None),
+        "vertical_datum": None,
+        "coordinate_epoch": None,
+        "transform_api_coordinate_order": "x_y_always_xy_for_transform_point",
+        "valid": reference.kind != "unknown" or reference.identifier.startswith(("GEOGCS[", "PROJCS[", "GEOGCRS[", "PROJCRS[")),
+        "caveats": [] if reference.kind != "unknown" else ["unrecognized_epsg_metadata_requires_external_crs_definition"],
+    }
+
+
+def validate_crs_metadata(
+    identifier: str,
+    *,
+    axis_order: str | None = None,
+    units: str | None = None,
+    vertical_datum: str | None = None,
+    declared_kind: str | None = None,
+) -> dict[str, Any]:
+    metadata = crs_metadata(identifier)
+    issues: list[str] = []
+    if metadata["kind"] == "unknown":
+        issues.append("unknown_crs_definition")
+    if declared_kind is not None and declared_kind != metadata["kind"]:
+        issues.append("contradictory_crs_kind")
+    if units is not None:
+        normalized = units.strip().lower()
+        allowed = {str(metadata["units"]).lower(), "meter", "metre", "m", "degree", "degrees", "deg"}
+        if normalized not in allowed:
+            issues.append("contradictory_units")
+        if metadata["kind"] == "geographic" and normalized in ("meter", "metre", "m"):
+            issues.append("geographic_crs_declared_in_metres")
+        if metadata["kind"] == "projected" and normalized in ("degree", "degrees", "deg"):
+            issues.append("projected_crs_declared_in_degrees")
+    if axis_order is not None:
+        normalized_order = axis_order.strip().lower()
+        expected = str(metadata["axis_order"]).lower()
+        accepted = {expected, "lat_lon", "lon_lat", "lat_lon_authority", "east_north", "e_n", "x_y", "xy", "unknown"}
+        if normalized_order not in accepted:
+            issues.append("contradictory_axis_order")
+        if metadata["identifier"] == "EPSG:4326" and normalized_order in ("east_north", "e_n", "x_y", "xy"):
+            issues.append("geographic_crs_declared_as_projected_axis_order")
+    return {
+        "valid": not issues,
+        "issues": sorted(set(issues)),
+        "metadata": metadata,
+        "vertical_datum_declared": vertical_datum is not None,
+        "vertical_datum": vertical_datum,
+    }
+
+
 def _pyproj_transformer(source: str, target: str) -> Any | None:
     try:
         from pyproj import Transformer

@@ -4,14 +4,14 @@
 
 | Version | Supported |
 |---|---|
-| 0.2.22 | yes |
+| 0.2.23 | yes |
 | earlier snapshots | no |
 
 ## Scope
 
 Skerry-6 treats images, videos, metadata, model manifests, and dataset cards as untrusted input.
 
-Controls implemented in 0.2.22:
+Controls implemented in 0.2.23:
 
 - Maximum file size, width, height, pixel count, and decoded byte limits.
 - Content signature checks before decode.

@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Software version | `0.2.22` |
+| Software version | `0.2.23` |
 | Product maturity milestone | `01.0 BETA` |
 | Snapshot date | `2026-12-29` |
 | Primary languages | Python, Rust, and C++ |
@@ -308,7 +308,7 @@ Use `--no-tracking` to disable tracking. Frames include `track_ids`, and the res
 {
   "schema_version": "1.0.0",
   "bundle_id": "40c491b69de76239b23c179fb1af94a9",
-  "software_version": "0.2.22",
+  "software_version": "0.2.23",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {
@@ -350,7 +350,7 @@ The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](
 
 ## Performance methodology and measured results
 
-The only measured result for 0.2.22 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
+Measured results for 0.2.23 include the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations, plus synthetic stage latency for the quality gate, photometric normalization, repeat-survey registration, tiling reconstruction, defect metrics, and condition trend (see [docs/performance.md](docs/performance.md)).
 
 | Metric | Value |
 |---|---|
@@ -400,8 +400,8 @@ See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap and changelog
 
-- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.22 with truthful status.
-- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.22.
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.23 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.23.
 
 ## Citation and license
 
@@ -410,3 +410,9 @@ Project source is Apache-2.0. Component licenses differ for weights and datasets
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The repository has one primary maintainer. Report bugs with synthetic or licensed fixtures only.
+
+## v0.2.23 inspection foundation
+
+This release extends the existing modules for camera-first inspection of fixed infrastructure assets. It adds an image quality gate with deterministic trace and task recommendations, photometric normalization with prediction-difference tolerance, overlapping tile records with inverse mapping and deterministic mask reconstruction, a versioned 14-label visual defect taxonomy, score calibration with insufficient-sample gates, a reference anomaly baseline and fail-closed anomalib adapter, a defect segmenter and `DefectFinding` records, deterministic model profile selection, model provenance, evidence completeness validation, ground sampling distance and uncertainty propagation, relative-versus-absolute accuracy classification, repeat-survey registration and `AssetChangeRecord` comparison, Theil-Sen and linear condition-trend baselines with mandatory human review, and defect/change/latency metrics. See [docs/inspectionquality.md](docs/inspectionquality.md), [docs/modelcards.md](docs/modelcards.md), [docs/licensing.md](docs/licensing.md), and [docs/decisions/023versionaudit.md](docs/decisions/023versionaudit.md).
+
+No trained weights, accelerators, GPU stacks, or real-world infrastructure datasets were available locally. The reference baselines are deterministic screening tools, not certified inspection models. Repeat-survey comparison applies to fixed assets only; moving-entity tracking and trajectory prediction are not added. All consequential findings require qualified human review.

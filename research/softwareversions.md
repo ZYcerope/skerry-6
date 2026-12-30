@@ -1,6 +1,6 @@
 # Software Versions
 
-## Tested environment for 0.2.22
+## Tested environment for 0.2.23
 
 | Component | Version | Source |
 |---|---|---|

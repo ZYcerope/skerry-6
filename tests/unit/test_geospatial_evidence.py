@@ -177,7 +177,7 @@ def minimal_bundle():
     return {
         "schema_version": "1.0.0",
         "bundle_id": "abc",
-        "software_version": "0.2.22",
+        "software_version": "0.2.23",
         "product_milestone": "01.0 BETA",
         "task": "surface_segmentation",
         "asset": {"asset_id": "a" * 64, "sha256": "a" * 64, "source_width": 10, "source_height": 10},

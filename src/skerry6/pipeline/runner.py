@@ -15,10 +15,11 @@ from skerry6.evidence.manifests import build_bundle_id, validate_bundle
 from skerry6.geospatial.association import GeospatialContext, associate_pixel_points
 from skerry6.io.imageinput import load_image
 from skerry6.io.videoinput import decode_frames, video_source_record
+from skerry6.models.provenance import build_model_provenance
 from skerry6.models.unetbaseline import ClassicalSurfaceBaseline
 from skerry6.pipeline.results import InspectionResult, VideoInspectionResult
 from skerry6.pipeline.stages import StageClock
-from skerry6.processing.framequality import assess_frame_quality
+from skerry6.processing.quality import assess_image_quality
 from skerry6.processing.tiling import Tile, plan_tiles
 from skerry6.runtime.backends import probe_backends
 from skerry6.tracking.tracker import MultiObjectTracker, TrackerConfig
@@ -137,7 +138,7 @@ def inspect_image(
         asset_id = asset["asset_id"]
         with log.stage("inspect_image", asset_id=asset_id):
             with clock.measure("quality"):
-                quality = assess_frame_quality(image, cfg.quality)
+                quality = assess_image_quality(image, cfg.quality, task=cfg.task)
             segmentation_payload: dict[str, Any] | None = None
             anomalies_payload: dict[str, Any] | None = None
             measurements_payload: dict[str, Any] | None = None
@@ -242,6 +243,15 @@ def inspect_image(
                 warnings.extend(f"geospatial:{code}" for code in geospatial_payload.get("reason_codes", []))
             config_digest = canonical_digest(cfg.model_dump())
             model_digest = str(model_payload.get("weight_digest") or model_payload["identifier"])
+            model_provenance = build_model_provenance(
+                architecture=str(model_payload.get("backend", "none")),
+                model_version=str(model_payload.get("identifier", "none")),
+                code_license="Apache-2.0",
+                weight_license="no_weights_reference_baseline" if model_payload.get("backend") == "reference_surface_baseline" else "not_applicable_no_weights_bundled",
+                preprocessor_version=str(preprocessing_payload.get("transform_id", "none")),
+                commercial_review_status="approved_reference_only",
+                experimental=model_payload.get("backend") == "rfdetr",
+            )
             bundle: dict[str, Any] = {
                 "schema_version": "1.0.0",
                 "bundle_id": build_bundle_id(asset["sha256"], model_digest, config_digest),
@@ -252,6 +262,7 @@ def inspect_image(
                 "quality": quality,
                 "preprocessing": preprocessing_payload,
                 "model": model_payload,
+                "model_provenance": model_provenance,
                 "detections": detections_payload(detections),
                 "segmentation": segmentation_payload,
                 "anomalies": anomalies_payload,

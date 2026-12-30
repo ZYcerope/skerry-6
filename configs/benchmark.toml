@@ -1,5 +1,5 @@
 [benchmark]
-version = "0.2.22"
+version = "0.2.23"
 description = "Single-image CPU reference inspection latency benchmark with separate hardware metadata"
 image = "benchmarks/results/benchmark_frame_640x480.png"
 iterations = 30
@@ -14,7 +14,7 @@ accelerator = "none"
 note = "record exact hardware before publishing any latency claim"
 
 [tracker]
-version = "0.2.22"
+version = "0.2.23"
 description = "Tracker update loop benchmark on synthetic detection frames comparing C++23 native, Python grid, and Python brute-force box indexes with between-run variance"
 script = "scripts/benchmarktracker.py"
 iterations = 20
@@ -24,3 +24,11 @@ frames = 60
 moving_objects = 100
 distractors = 12
 report_path = "benchmarks/results/trackerindexbenchmark_latest.json"
+
+[inspection]
+script = "scripts/benchmarkinspection.py"
+description = "Synthetic CPU stage latency benchmark for v0.2.23 inspection quality, photometric, registration, tiling, defect metrics, and trend stages"
+iterations = 15
+warmup = 3
+report_path = "benchmarks/results/inspectionbenchmark_latest.json"
+note = "synthetic fixture; measures pipeline stage behavior only, not real-world accuracy or GPU inference"
