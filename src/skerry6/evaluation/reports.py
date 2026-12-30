@@ -7,7 +7,7 @@ from skerry6.evidence.hashing import canonical_digest
 from skerry6.utils.errors import EvidenceError
 
 
-def build_evaluation_report(evaluation_type: str, metrics: dict[str, Any], *, dataset_id: str | None = None, split_manifest_hash: str | None = None, code_version: str = "0.2.21", hardware: dict[str, Any] | None = None) -> dict[str, Any]:
+def build_evaluation_report(evaluation_type: str, metrics: dict[str, Any], *, dataset_id: str | None = None, split_manifest_hash: str | None = None, code_version: str = "0.22.0", hardware: dict[str, Any] | None = None) -> dict[str, Any]:
     if evaluation_type not in ("detection", "segmentation", "calibration", "generalization"):
         raise EvidenceError("unknown evaluation type", stage="evaluation", details={"evaluation_type": evaluation_type})
     report: dict[str, Any] = {

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
-#include <unordered_set>
 
 namespace skerry6 {
 
@@ -179,32 +178,109 @@ std::vector<Match> greedy_assign(
     if (!std::isfinite(iou_threshold) || iou_threshold < 0.0 || iou_threshold > 1.0) {
         throw std::invalid_argument("iou_threshold must be in [0, 1]");
     }
-    GridBoxIndex index(cell_size, max_cells);
+    if (!std::isfinite(cell_size) || cell_size <= 0.0) {
+        throw std::invalid_argument("cell_size must be positive and finite");
+    }
+    if (max_cells < 1) {
+        throw std::invalid_argument("max_query_cells must be at least 1");
+    }
+    const std::size_t track_count = track_ids.size();
+    const std::size_t det_count = det_boxes.size();
+    if (track_count == 0 || det_count == 0) {
+        return {};
+    }
     std::unordered_map<int, std::size_t> lookup;
-    for (std::size_t i = 0; i < track_ids.size(); ++i) {
-        if (lookup.find(track_ids[i]) != lookup.end()) {
+    lookup.reserve(track_count * 2U + 1U);
+    lookup.max_load_factor(0.7f);
+    for (std::size_t i = 0; i < track_count; ++i) {
+        if (lookup.emplace(track_ids[i], i).second == false) {
             throw std::invalid_argument("track ids must be unique");
         }
-        lookup.emplace(track_ids[i], i);
-        index.add(track_ids[i], track_boxes[i]);
     }
-    std::vector<int> sorted_track_ids = track_ids;
-    std::sort(sorted_track_ids.begin(), sorted_track_ids.end());
-    std::vector<Match> candidates;
-    for (std::size_t det_index = 0; det_index < det_boxes.size(); ++det_index) {
-        std::vector<int> query_ids = iou_threshold <= 0.0 ? sorted_track_ids : index.query(det_boxes[det_index], 0.0);
-        for (int track_id : query_ids) {
-            std::size_t track_index = lookup.at(track_id);
+    auto cell_range = [&](const Box& box, long long& x0, long long& y0, long long& x1, long long& y1) {
+        x0 = static_cast<long long>(cell_coordinate(box.x0, cell_size));
+        y0 = static_cast<long long>(cell_coordinate(box.y0, cell_size));
+        x1 = static_cast<long long>(cell_coordinate(box.x1, cell_size));
+        y1 = static_cast<long long>(cell_coordinate(box.y1, cell_size));
+        long long width = x1 - x0 + 1;
+        long long height = y1 - y0 + 1;
+        if (width <= 0 || height <= 0 || width > max_cells || height > max_cells || width * height > max_cells) {
+            throw std::length_error("box spans too many index cells");
+        }
+    };
+    std::unordered_map<std::uint64_t, std::vector<int>> cells;
+    cells.reserve(track_count * 2U + 1U);
+    cells.max_load_factor(0.7f);
+    for (std::size_t i = 0; i < track_count; ++i) {
+        if (!valid_box(track_boxes[i])) {
+            throw std::invalid_argument("box must have finite coordinates and positive area");
+        }
+        long long x0 = 0;
+        long long y0 = 0;
+        long long x1 = 0;
+        long long y1 = 0;
+        cell_range(track_boxes[i], x0, y0, x1, y1);
+        for (long long cx = x0; cx <= x1; ++cx) {
+            for (long long cy = y0; cy <= y1; ++cy) {
+                std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(cx))) << 32U) |
+                                    static_cast<std::uint32_t>(static_cast<int>(cy));
+                cells[key].push_back(static_cast<int>(i));
+            }
+        }
+    }
+    struct Candidate {
+        int track_id;
+        int track_index;
+        int det_index;
+        double iou;
+    };
+    std::vector<Candidate> candidates;
+    candidates.reserve(det_count * 8U);
+    std::vector<int> seen(track_count, -1);
+    for (std::size_t det_index = 0; det_index < det_count; ++det_index) {
+        if (!valid_box(det_boxes[det_index])) {
+            throw std::invalid_argument("box must have finite coordinates and positive area");
+        }
+        const int stamp = static_cast<int>(det_index);
+        auto consider = [&](std::size_t track_index) {
+            if (seen[track_index] == stamp) {
+                return;
+            }
+            seen[track_index] = stamp;
             if (class_aware && track_classes[track_index] != det_classes[det_index]) {
-                continue;
+                return;
             }
             double overlap = box_iou(track_boxes[track_index], det_boxes[det_index]);
             if (overlap >= iou_threshold) {
-                candidates.push_back(Match{track_id, static_cast<int>(det_index), overlap});
+                candidates.push_back(Candidate{track_ids[track_index], static_cast<int>(track_index), static_cast<int>(det_index), overlap});
+            }
+        };
+        if (iou_threshold <= 0.0) {
+            for (std::size_t track_index = 0; track_index < track_count; ++track_index) {
+                consider(track_index);
+            }
+            continue;
+        }
+        long long x0 = 0;
+        long long y0 = 0;
+        long long x1 = 0;
+        long long y1 = 0;
+        cell_range(det_boxes[det_index], x0, y0, x1, y1);
+        for (long long cx = x0; cx <= x1; ++cx) {
+            for (long long cy = y0; cy <= y1; ++cy) {
+                std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(cx))) << 32U) |
+                                    static_cast<std::uint32_t>(static_cast<int>(cy));
+                auto bucket = cells.find(key);
+                if (bucket == cells.end()) {
+                    continue;
+                }
+                for (int track_index : bucket->second) {
+                    consider(static_cast<std::size_t>(track_index));
+                }
             }
         }
     }
-    std::sort(candidates.begin(), candidates.end(), [](const Match& a, const Match& b) {
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
         if (a.iou != b.iou) {
             return a.iou > b.iou;
         }
@@ -213,16 +289,17 @@ std::vector<Match> greedy_assign(
         }
         return a.det_index < b.det_index;
     });
-    std::unordered_set<int> matched_tracks;
-    std::unordered_set<int> matched_detections;
+    std::vector<char> matched_tracks(track_count, 0);
+    std::vector<char> matched_detections(det_count, 0);
     std::vector<Match> result;
-    for (const Match& candidate : candidates) {
-        if (matched_tracks.count(candidate.track_id) != 0 || matched_detections.count(candidate.det_index) != 0) {
+    result.reserve(std::min(track_count, det_count));
+    for (const Candidate& candidate : candidates) {
+        if (matched_tracks[static_cast<std::size_t>(candidate.track_index)] != 0 || matched_detections[static_cast<std::size_t>(candidate.det_index)] != 0) {
             continue;
         }
-        matched_tracks.insert(candidate.track_id);
-        matched_detections.insert(candidate.det_index);
-        result.push_back(candidate);
+        matched_tracks[static_cast<std::size_t>(candidate.track_index)] = 1;
+        matched_detections[static_cast<std::size_t>(candidate.det_index)] = 1;
+        result.push_back(Match{candidate.track_id, candidate.det_index, candidate.iou});
     }
     return result;
 }

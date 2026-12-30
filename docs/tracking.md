@@ -1,6 +1,6 @@
 # Tracking and Association
 
-Version 0.2.21 wires the deterministic tracker into the video pipeline and CLI and adds a compiled C++ box index with Python fallback.
+Version 0.22.0 wires the deterministic tracker into the video pipeline and CLI and uses a compiled C++23 box index with Python fallback.
 
 ## MultiObjectTracker
 
@@ -57,3 +57,14 @@ Location: `skerry6.geometry.spatialindex` and `native/cpp`.
 - Build: `python scripts/buildcpp.py`. Set `SKERRY6_FORCE_PYTHON=1` to force Python fallback.
 
 Boxes use `xyxy_half_open_pixels`; touching edges do not intersect. `tests/unit/test_cpp_native.py` checks parity between native, Python grid, and brute-force paths.
+
+## Tracker index benchmark
+
+`scripts/benchmarktracker.py` runs the same synthetic frame sequence through `native`, `grid`, and `brute`, checks that the final track snapshots are identical, measures between-run variance, and writes a JSON report under `benchmarks/results/`.
+
+```bash
+python scripts/buildcpp.py
+python scripts/benchmarktracker.py . 20 60 100 12 5
+```
+
+Measured on the container CPU (60 frames, 112 detections per frame, 3 warm-up and 20 timed iterations per run, 5 independent runs): mean per sequence was 40.06 ms for the C++ path (0.67 ms/frame, slowest sequence per-frame average 0.96 ms, run-mean CV 4.18%), 109.36 ms for the Python grid path (CV 4.38%), and 157.00 ms for Python brute force (CV 4.02%). Final snapshots matched across all three backends. These numbers cover only the tracker update loop on synthetic detections and include ctypes overhead. See [docs/performance.md](performance.md).

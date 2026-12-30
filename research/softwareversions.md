@@ -1,10 +1,11 @@
 # Software Versions
 
-## Tested environment for 0.2.21
+## Tested environment for 0.22.0
 
 | Component | Version | Source |
 |---|---|---|
-| Python | 3.12.3 | System interpreter in build sandbox |
+| Python | 3.12.3 | System interpreter in build sandbox; 3.15 is the configured target, not available locally |
+| C++ compiler | g++ 13.3.0 (`-std=c++23`) | System compiler in build sandbox |
 | NumPy | 2.6.0 | Installed from PyPI |
 | Pillow | 13.0.0 | Installed from PyPI |
 | Pydantic | 2.14.4 | Installed from PyPI |
@@ -20,7 +21,7 @@
 
 | Component | Dated target from specification | Status |
 |---|---|---|
-| Python | 3.15.3 | Target not available in sandbox; package requires >=3.11 |
+| Python | 3.15.3 | Configured target in classifiers, Ruff/mypy, CI matrix, and release/security workflows; not available in sandbox; local validation ran on 3.12.3; package requires >=3.11 |
 | PyTorch | 2.16.0 | Not installed; U-Net architecture untested at runtime |
 | OpenCV | 5.1.0 | Not installed; no OpenCV path used |
 | GDAL | 3.13.4 | Not installed; geospatial core uses pure Python and optional pyproj |

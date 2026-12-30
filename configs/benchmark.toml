@@ -1,5 +1,5 @@
 [benchmark]
-version = "0.2.21"
+version = "0.22.0"
 description = "Single-image CPU reference inspection latency benchmark with separate hardware metadata"
 image = "benchmarks/results/benchmark_frame_640x480.png"
 iterations = 30
@@ -12,3 +12,15 @@ report_path = "benchmarks/results/cpureferencebenchmark_latest.json"
 target = "unnamed container CPU"
 accelerator = "none"
 note = "record exact hardware before publishing any latency claim"
+
+[tracker]
+version = "0.22.0"
+description = "Tracker update loop benchmark on synthetic detection frames comparing C++23 native, Python grid, and Python brute-force box indexes with between-run variance"
+script = "scripts/benchmarktracker.py"
+iterations = 20
+warmup = 3
+runs = 5
+frames = 60
+moving_objects = 100
+distractors = 12
+report_path = "benchmarks/results/trackerindexbenchmark_latest.json"

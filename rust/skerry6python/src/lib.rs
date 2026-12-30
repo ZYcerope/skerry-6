@@ -81,6 +81,6 @@ fn skerry6native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(encode_rle_native, module)?)?;
     module.add_function(wrap_pyfunction!(decode_rle_native, module)?)?;
     module.add_function(wrap_pyfunction!(count_true_native, module)?)?;
-    module.add("__version__", "0.2.21")?;
+    module.add("__version__", "0.22.0")?;
     Ok(())
 }

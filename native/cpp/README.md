@@ -1,6 +1,6 @@
 # Native C++ Engine
 
-This directory contains the optional C++17 engine used for box indexing and deterministic tracker assignment.
+This directory contains the optional C++23 engine used for box indexing and deterministic tracker assignment.
 
 ## Files
 

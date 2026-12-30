@@ -5,9 +5,9 @@
 | Task | Family | Role | Decision |
 |---|---|---|---|
 | Object detection | RF-DETR Nano/Small/Medium/Large | Primary detector | Adapter implemented; weights require explicit download and digest |
-| Instance segmentation | RF-DETR-Seg Nano/Small/Medium/Large | Optional | Adapter surface not enabled in 0.2.21 |
+| Instance segmentation | RF-DETR-Seg Nano/Small/Medium/Large | Optional | Adapter surface not enabled in 0.22.0 |
 | Thin surface segmentation | Compact U-Net baseline | Research baseline | Architecture implemented behind optional PyTorch |
-| Surface candidate baseline | Classical dark-ridge response | Reference backend | Default deterministic path in 0.2.21 |
+| Surface candidate baseline | Classical dark-ridge response | Reference backend | Default deterministic path in 0.22.0 |
 | Promptable segmentation | SAM 2 | Optional experiment | Planned, not bundled |
 | Anomaly detection | Anomalib methods | Optional experiment | Planned, not bundled |
 | Second detector comparison | D-FINE | Optional comparison | Not implemented; license review required first |

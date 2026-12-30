@@ -24,9 +24,9 @@ from skerry6.vision.segmentation import decode_rle, encode_rle
 
 
 def test_version_constants_are_aligned():
-    assert __version__ == "0.2.21"
+    assert __version__ == "0.22.0"
     assert PRODUCT_MILESTONE == "01.0 BETA"
-    assert SNAPSHOT_DATE == "2026-12-29"
+    assert SNAPSHOT_DATE == "2026-12-30"
     assert SCHEMA_VERSION == "1.0.0"
 
 

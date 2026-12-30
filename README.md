@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Software version | `0.2.21` |
+| Software version | `0.22.0` |
 | Product maturity milestone | `01.0 BETA` |
 | Snapshot date | `2026-12-29` |
 | Primary languages | Python, Rust, and C++ |
@@ -95,7 +95,9 @@ Outputs: JSON evidence bundle (`schema_version` `1.0.0`), optional GeoJSON for v
 | C++ acceleration | Implemented for box index and tracker matching | Shared library built from `native/cpp/`, loaded with ctypes, fallback tested |
 | Blood metadata experiment | Optional experimental, unverified | Compiler absent; script skips with explicit status |
 | 200 ms p95 neural inference target | Unverified | No GPU, target device, or RF-DETR weights available |
-| Reference baseline CPU latency | Measured on container CPU | 640x480 single image: p50 100.6 ms, p95 121.5 ms, mean 101.6 ms (see [docs/performance.md](docs/performance.md)) |
+| Reference baseline CPU latency | Measured on container CPU | 640x480 single image: p50 97.98 ms, p95 141.00 ms, mean 106.77 ms (see [docs/performance.md](docs/performance.md)) |
+| Tracker index backends | Measured on synthetic frames | Mean per 60-frame sequence: 40.06 ms C++ native (0.67 ms/frame), 109.36 ms Python grid, 157.00 ms brute; identical snapshots; 5-run CV about 4% (see [docs/performance.md](docs/performance.md)) |
+| Python target | 3.15 configured | Classifiers, Ruff/mypy target, and CI matrix include 3.15; local verification ran on Python 3.12.3 |
 
 ## Architecture
 
@@ -306,7 +308,7 @@ Use `--no-tracking` to disable tracking. Frames include `track_ids`, and the res
 {
   "schema_version": "1.0.0",
   "bundle_id": "40c491b69de76239b23c179fb1af94a9",
-  "software_version": "0.2.21",
+  "software_version": "0.22.0",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {
@@ -348,7 +350,7 @@ The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](
 
 ## Performance methodology and measured results
 
-The only measured result for 0.2.21 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
+The only measured result for 0.22.0 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
 
 | Metric | Value |
 |---|---|
@@ -361,7 +363,17 @@ The only measured result for 0.2.21 is the full inspection path of the determini
 | throughput | 9.37 images/s |
 | slowest stage mean | postprocessing 47.28 ms, preprocessing 31.23 ms |
 
-Reproduce with `python scripts/runbenchmarks.py . 30 3`. This result is **not** a neural inference measurement. The 200 ms p95 objective for RF-DETR or any trained model remains **unverified**. See [docs/performance.md](docs/performance.md).
+Reproduce with `python scripts/runbenchmarks.py . 30 3`. This result is **not** a neural inference measurement. The 200 ms p95 objective for RF-DETR or any trained model remains **unverified**.
+
+A second benchmark compares the tracker box index backends on 60 synthetic frames with 112 detections per frame, 3 warm-up and 20 timed iterations per run, repeated in 5 independent runs on the same container CPU:
+
+| Backend | Mean per sequence | p95 per sequence | ms per frame | Max ms/frame | Run-mean CV |
+|---|---|---|---|---|---|
+| C++ `native` | 40.06 ms | 44.48 ms | 0.67 | 0.96 | 4.18% |
+| Python `grid` | 109.36 ms | 126.30 ms | 1.82 | 2.83 | 4.38% |
+| Python `brute` | 157.00 ms | 181.95 ms | 2.62 | 3.33 | 4.02% |
+
+Final track snapshots matched across all three backends. The `native` mean was 2.73x faster than `grid` and 3.92x faster than `brute` in this run. These measurements cover only the tracker update loop on synthetic detections, include ctypes overhead, and are not end-to-end video or neural latency. Reproduce with `python scripts/buildcpp.py` and `python scripts/benchmarktracker.py . 20 60 100 12 5`. See [docs/performance.md](docs/performance.md).
 
 ## Research datasets and license status
 
@@ -388,8 +400,8 @@ See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap and changelog
 
-- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.21 with truthful status.
-- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.21.
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.22.0 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.22.0.
 
 ## Citation and license
 

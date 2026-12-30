@@ -16,6 +16,7 @@ Target: 0.2.21, milestone `01.0 BETA`
 | Box index in tracker | `MultiObjectTracker` uses the C++ grid index by default and falls back to the Python grid index or brute force; the active backend is reported. |
 | Backend capability report | `probe_backends` reports the compiled C++ engine, active box index and tracker backends, and optional dependency availability. |
 | Benchmark metadata | `configs/default.toml`, `configs/benchmark.toml`, `scripts/runbenchmarks.py`, and the CLI benchmark report carry distinct 0.2.21 descriptions; the reference CPU benchmark was rerun. |
+| Tracker index benchmark | `scripts/benchmarktracker.py` measured C++ `native`, Python `grid`, and Python `brute` on 60 synthetic frames with 112 detections per frame: mean per sequence 59.41 ms, 131.38 ms, and 178.23 ms; snapshots identical. Tracker-only, one container run. |
 | CI fixes | Python matrix builds and verifies the C++ engine; Rust jobs pin `PYO3_PYTHON` to Python 3.12; security audit documents the one unfixed Pillow advisory exception. |
 
 ## Not verified here and why
