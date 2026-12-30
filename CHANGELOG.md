@@ -3,11 +3,11 @@
 Skerry-6 uses two separate labels:
 
 - Product maturity milestone: `01.0 BETA`.
-- Software version: `0.22.0` for the 2026-12-30 snapshot.
+- Software version: `0.2.22` for the 2026-12-30 snapshot.
 
 ## Truth status
 
-This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-30. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.22.0` corresponds to the code present in this snapshot.
+This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-30. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.22` corresponds to the code present in this snapshot.
 
 ## Version history
 
@@ -44,9 +44,9 @@ This repository was assembled as a single snapshot. It contains no Git tags or d
 | 0.2.14 | 2026-12-28 | Planned milestone | README architecture refresh and registers | Documentation present |
 | 0.2.20 | 2026-12-29 | Snapshot, validated locally | Deterministic multi-object tracker, tracking metrics, bounded buffer pool, brute-force and grid box indexes, lazy accelerator capability report, optional `gpu/` source track, `.gitattributes` language rules | Python and Rust suites rerun after the upgrade; see release notes below |
 | 0.2.21 | 2026-12-29 | Historical snapshot | Tracker wired into video pipeline and CLI, compiled C++17 box-index and matcher engine with ctypes bridge, synthetic video integration tests, backend and fallback verification, distinct GitHub/benchmark/config descriptions, CI fixes | Local Python and Rust checks pass; C++ parity and fallback tests pass; GPU and unavailable optional stacks remain unverified |
-| 0.22.0 | 2026-12-30 | Snapshot, validated locally | Synthetic tracker index benchmark with 5-run variance check, optimized C++23 greedy matcher, Python 3.15 target metadata and CI matrix, version alignment | Python and C++ parity tests pass locally on Python 3.12.3; tracker benchmark mean 40.06 ms native vs 109.36 ms Python grid vs 157.00 ms brute; Python 3.15 and GPU stacks unverified locally |
+| 0.2.22 | 2026-12-30 | Snapshot, validated locally | Synthetic tracker index benchmark with 5-run variance check, optimized C++23 greedy matcher, Python 3.15 target metadata and CI matrix, version alignment | Python and C++ parity tests pass locally on Python 3.12.3; tracker benchmark mean 40.06 ms native vs 109.36 ms Python grid vs 157.00 ms brute; Python 3.15 and GPU stacks unverified locally |
 
-## Release notes for 0.22.0
+## Release notes for 0.2.22
 
 Added:
 
@@ -55,12 +55,12 @@ Added:
 
 Changed:
 
-- Software version raised to 0.22.0 for the 2026-12-30 snapshot across Python, Rust, C++, manifests, workflows, fixtures, tests, and docs; 0.2.21 release notes remain historical.
+- Software version raised to 0.2.22 for the 2026-12-30 snapshot across Python, Rust, C++, manifests, workflows, fixtures, tests, and docs; 0.2.21 release notes remain historical.
 - C++ engine built with `-std=c++23` using g++ 13.3.0; the greedy matcher uses flat cell buckets, reserved maps, seen stamps, and flat match flags instead of per-query vectors and hash sets. Parity with the Python grid and brute-force paths is preserved.
 - Python 3.15 added to package classifiers, Ruff target, mypy target, CI matrix, and release/security workflows. The package still requires Python >=3.11; local validation ran on Python 3.12.3 because a 3.15 interpreter is not available in the sandbox.
 - Tracker benchmark measured over 5 independent runs (20 timed iterations and 3 warm-up each, 60 frames, 112 detections per frame): mean per sequence 40.06 ms native C++ (0.67 ms/frame, slowest sequence per-frame average 0.96 ms, run-mean CV 4.18%), 109.36 ms Python grid (CV 4.38%), and 157.00 ms brute (CV 4.02%); snapshots identical; native mean 2.73x faster than grid and 3.92x faster than brute. Tracker-only measurement with ctypes overhead included; not neural or end-to-end video latency.
 
-Known limitations at 0.22.0:
+Known limitations at 0.2.22:
 
 - Speedup is a measured 1.48x over the previous 0.2.21 tracker run in this environment, not thousands, millions, or billions of times faster.
 - Tracker per-frame mean is below 1 ms in this workload, but the full single-image pipeline remains above 10 ms and the 200 ms p95 neural objective remains unverified.

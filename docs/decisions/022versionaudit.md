@@ -1,8 +1,8 @@
-# Version 0.22.0 Audit and Verification Record
+# Version 0.2.22 Audit and Verification Record
 
 Date: 2026-12-30
 Previous version: 0.2.21
-Target: 0.22.0, milestone `01.0 BETA`
+Target: 0.2.22, milestone `01.0 BETA`
 
 ## Implemented and verified in this snapshot
 
@@ -12,13 +12,13 @@ Target: 0.22.0, milestone `01.0 BETA`
 | Benchmark variance | Five independent runs (3 warm-up, 20 timed iterations each) recorded run means, standard deviation, min/max, and coefficient of variation per backend. |
 | C++ engine optimization | Greedy matcher rewritten with flat cell buckets, reserved maps, numeric seen stamps, and flat match flags instead of per-query vectors and hash sets. Built as C++23 with g++ 13.3.0. |
 | C++ parity | `tests/unit/test_cpp_native.py` passes: IoU, grid parity, tracker parity across `native`, `grid`, and `brute`, zero threshold, cell budget, and forced Python fallback. |
-| Version alignment | Package, Rust workspace, C++ version string, configs, workflows, fixtures, docs, and tests use `0.22.0`; historical 0.2.21 release notes stay unchanged. |
+| Version alignment | Package, Rust workspace, C++ version string, configs, workflows, fixtures, docs, and tests use `0.2.22`; historical 0.2.21 release notes stay unchanged. |
 | Python target metadata | Classifiers, Ruff target, mypy target, CI matrix, and release/security workflows include Python 3.15. |
 | Code review cleanup | SPDX license string in `pyproject.toml`, removed unused C++ include, and documented benchmark semantics including candidate count differences. |
 
 ## Measured tracker benchmark
 
-Environment: gVisor container, Linux 4.19.0-gvisor, x86_64, 2 logical CPUs, CPU model not exposed, no accelerator, Python 3.12.3, NumPy 2.6.0, Pillow 13.0.0, Pydantic 2.14.4, C++ engine `0.22.0` built with g++ 13.3.0. Rust extension not installed in this fresh environment.
+Environment: gVisor container, Linux 4.19.0-gvisor, x86_64, 2 logical CPUs, CPU model not exposed, no accelerator, Python 3.12.3, NumPy 2.6.0, Pillow 13.0.0, Pydantic 2.14.4, C++ engine `0.2.22` built with g++ 13.3.0. Rust extension not installed in this fresh environment.
 
 | Backend | Mean per sequence (ms) | ms/frame | Max ms/frame | Run-mean std (ms) | CV (%) |
 |---|---:|---:|---:|---:|---:|

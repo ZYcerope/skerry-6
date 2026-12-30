@@ -1,6 +1,6 @@
 [project]
-version = "0.22.0"
-description = "Default CPU inspection and tracking settings for Skerry-6 0.22.0"
+version = "0.2.22"
+description = "Default CPU inspection and tracking settings for Skerry-6 0.2.22"
 
 [task]
 name = "surface_segmentation"

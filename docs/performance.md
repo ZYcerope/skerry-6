@@ -2,11 +2,11 @@
 
 ## Objective
 
-The requested target is p95 latency at or below 200 ms for a specified single-frame neural inference path on a named device and fixed resolution. It is not a universal guarantee. As of 0.22.0 the target is **unverified**.
+The requested target is p95 latency at or below 200 ms for a specified single-frame neural inference path on a named device and fixed resolution. It is not a universal guarantee. As of 0.2.22 the target is **unverified**.
 
 ## Benchmark classes
 
-| Class | Status in 0.22.0 |
+| Class | Status in 0.2.22 |
 |---|---|
 | Model only | Not available; no neural weights |
 | Inference path | Not available; no neural weights |
@@ -42,7 +42,7 @@ python scripts/runbenchmarks.py . 30 3
 
 ## Measured result: tracker index backends on synthetic frames
 
-Environment: same gVisor container, Linux 4.19.0-gvisor, x86_64, 2 logical CPUs, CPU model not exposed, no accelerator, Python 3.12.3, NumPy 2.6.0, Pillow 13.0.0, Pydantic 2.14.4, C++ engine `0.22.0` built as C++23 with g++ 13.3.0. The Rust extension was not installed in this fresh virtual environment, so this run does not report a Rust backend. Python 3.15 is configured as the package target, but the local interpreter is 3.12.3.
+Environment: same gVisor container, Linux 4.19.0-gvisor, x86_64, 2 logical CPUs, CPU model not exposed, no accelerator, Python 3.12.3, NumPy 2.6.0, Pillow 13.0.0, Pydantic 2.14.4, C++ engine `0.2.22` built as C++23 with g++ 13.3.0. The Rust extension was not installed in this fresh virtual environment, so this run does not report a Rust backend. Python 3.15 is configured as the package target, but the local interpreter is 3.12.3.
 
 Workload: 60 synthetic frames of 1280x720 coordinates with 100 moving detections and 12 random distractor detections per frame (112 detections per frame), 3 classes, 100 ms frame interval, seed `20261230`. Tracker config: `iou_threshold` 0.3, `min_hits` 2, `max_misses` 2, class-aware matching, `cell_size` 64.0, `max_index_cells` 100000. Each timed iteration runs a full tracker sequence update in one Python process. Boundary: tracker update only over precomputed detections; image decode, frame quality, inference, evidence writing, and video decoding are excluded. Ctypes call overhead is included in the C++ path. Warm-up per run: 3 iterations. Timed iterations per run: 20. Independent runs: 5 (100 timed sequences per backend).
 
@@ -65,9 +65,9 @@ Derived ratios from the combined 100 sequences: `native` mean was 2.7301x faster
 Interpretation and limits:
 
 - This measures the tracker update loop on synthetic boxes, not image or video processing and not a neural model. The full single-image pipeline remains well above 10 ms as shown above.
-- Ratios and variance come from one container and this workload; treat them as indicative, not as a universal speedup. The 0.22.0 C++ matcher uses flat cell buckets, reserved maps, seen stamps, and flat match flags instead of per-query vectors and hash sets.
+- Ratios and variance come from one container and this workload; treat them as indicative, not as a universal speedup. The 0.2.22 C++ matcher uses flat cell buckets, reserved maps, seen stamps, and flat match flags instead of per-query vectors and hash sets.
 - The C++ path processes the full assignment in one ctypes call per frame, while the Python grid path performs a Python query per detection; the gap reflects both the index and the call boundary.
-- The improvement from the 0.2.21 run (59.41 ms native mean) to 0.22.0 (40.06 ms) is about 1.48x in this environment, far below a claim of thousands, millions, or billions of times faster.
+- The improvement from the 0.2.21 run (59.41 ms native mean) to 0.2.22 (40.06 ms) is about 1.48x in this environment, far below a claim of thousands, millions, or billions of times faster.
 - Raw report: `benchmarks/results/trackerindexbenchmark_latest.json` after running the script. The results directory is ignored by Git.
 
 Reproduce:

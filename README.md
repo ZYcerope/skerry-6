@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Software version | `0.22.0` |
+| Software version | `0.2.22` |
 | Product maturity milestone | `01.0 BETA` |
 | Snapshot date | `2026-12-29` |
 | Primary languages | Python, Rust, and C++ |
@@ -308,7 +308,7 @@ Use `--no-tracking` to disable tracking. Frames include `track_ids`, and the res
 {
   "schema_version": "1.0.0",
   "bundle_id": "40c491b69de76239b23c179fb1af94a9",
-  "software_version": "0.22.0",
+  "software_version": "0.2.22",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {
@@ -350,7 +350,7 @@ The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](
 
 ## Performance methodology and measured results
 
-The only measured result for 0.22.0 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
+The only measured result for 0.2.22 is the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations:
 
 | Metric | Value |
 |---|---|
@@ -400,8 +400,8 @@ See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap and changelog
 
-- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.22.0 with truthful status.
-- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.22.0.
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.22 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.22.
 
 ## Citation and license
 

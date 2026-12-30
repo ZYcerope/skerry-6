@@ -1,6 +1,6 @@
 # Software Versions
 
-## Tested environment for 0.22.0
+## Tested environment for 0.2.22
 
 | Component | Version | Source |
 |---|---|---|
@@ -29,6 +29,12 @@
 | PyProj | not specified | Not installed; only built-in transforms executed |
 | Blood | 0.0.26 | Compiler not installed; experiment unverified |
 | ONNX Runtime | not specified | Not installed; export not executed |
+
+## External references checked
+
+- Python release schedule: https://devguide.python.org/versions/ lists Python 3.15.0 scheduled for October 2026. A specific 3.15.3 release was not verified by the web search snapshot.
+- C++ status: https://isocpp.org/std/status and the GCC 13.3 standards page (https://gcc.gnu.org/onlinedocs/gcc-13.3.0/gcc/Standards.html) list C++23 as the latest published standard verified here. GCC 13.3 supports `-std=c++23`, not C++26.
+- Python/C++ boundary: the ctypes documentation (https://docs.python.org/3/library/ctypes.html) favors batching work and passing contiguous buffers instead of one call per object. `skerry6_greedy_assign` already sends the full frame assignment in one call.
 
 ## Policy
 
