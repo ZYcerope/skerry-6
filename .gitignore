@@ -13,6 +13,8 @@ evidence/
 benchmarks/results/*.json
 rust/target/
 models/
+!src/skerry6/models/
+!src/skerry6/models/**
 data/
 research/private/
 *.onnx

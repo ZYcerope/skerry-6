@@ -102,6 +102,9 @@ def _build_parser() -> argparse.ArgumentParser:
     eval_seg = evaluate_sub.add_parser("segmentation", help="evaluate a segmentation mask from JSON")
     eval_seg.add_argument("config")
 
+    train_parser = sub.add_parser("train", help="train the compact U-Net segmentation baseline")
+    train_parser.add_argument("config", help="JSON training configuration")
+
     benchmark_parser = sub.add_parser("benchmark", help="benchmark utilities")
     benchmark_sub = benchmark_parser.add_subparsers(dest="benchmark_kind")
     bench_inf = benchmark_sub.add_parser("inference", help="measure single-image pipeline latency")
@@ -211,6 +214,57 @@ def _evaluate_segmentation(path: str, as_json: bool) -> int:
         from skerry6.evaluation.reports import write_report
 
         write_report(report, config["report_path"])
+    return 0
+
+
+def _train(path: str, as_json: bool) -> int:
+    import json
+    from pathlib import Path
+
+    from torch.utils.data import DataLoader
+
+    from skerry6.models.unetbaseline import build_compact_unet
+    from skerry6.training import ImageMaskDataset, Trainer, TrainingConfig, load_image_mask_pairs
+
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    image_dir = config["image_dir"]
+    mask_dir = config["mask_dir"]
+    output_dir = Path(config.get("output_dir", "training_output"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    image_paths, mask_paths = load_image_mask_pairs(image_dir, mask_dir)
+    image_size = config.get("image_size")
+    mean = tuple(config.get("normalize_mean", (0.485, 0.456, 0.406)))
+    std = tuple(config.get("normalize_std", (0.229, 0.224, 0.225)))
+    dataset = ImageMaskDataset(image_paths, mask_paths, image_size=image_size, normalize_mean=mean, normalize_std=std)
+    batch_size = int(config.get("batch_size", 4))
+    loader: Any = DataLoader(dataset, batch_size=batch_size, shuffle=True, num_workers=int(config.get("num_workers", 0)))
+    val_loader: Any = None
+    if config.get("val_image_dir") and config.get("val_mask_dir"):
+        v_images, v_masks = load_image_mask_pairs(config["val_image_dir"], config["val_mask_dir"])
+        val_dataset = ImageMaskDataset(v_images, v_masks, image_size=image_size, normalize_mean=mean, normalize_std=std)
+        val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=int(config.get("num_workers", 0)))
+    training_config = TrainingConfig(
+        epochs=int(config.get("epochs", 10)),
+        batch_size=batch_size,
+        learning_rate=float(config.get("learning_rate", 1e-3)),
+        weight_decay=float(config.get("weight_decay", 1e-4)),
+        device=str(config.get("device", "auto")),
+        mixed_precision=bool(config.get("mixed_precision", True)),
+        grad_clip=config.get("grad_clip", 1.0),
+        seed=int(config.get("seed", 42)),
+        checkpoint_dir=str(output_dir),
+        image_size=image_size,
+    )
+    model = build_compact_unet(base_channels=int(config.get("base_channels", 16)))
+    trainer = Trainer(model, training_config)
+    history = trainer.fit(loader, val_loader=val_loader, epochs=training_config.epochs)
+    final_path = output_dir / "model_final.pt"
+    trainer.save_checkpoint(final_path)
+    report = {"status": "completed", "epochs": training_config.epochs, "samples": len(dataset), "checkpoint": str(final_path), "history": history}
+    if as_json:
+        _print_json(report)
+    else:
+        print(f"training completed: {len(dataset)} samples, {training_config.epochs} epochs, checkpoint={final_path}")
     return 0
 
 
@@ -407,6 +461,8 @@ def main(argv: list[str] | None = None) -> int:
             return _evaluate_detection(args.config, as_json)
         if args.command == "evaluate" and args.evaluate_kind == "segmentation":
             return _evaluate_segmentation(args.config, as_json)
+        if args.command == "train":
+            return _train(args.config, as_json)
         if args.command == "benchmark" and args.benchmark_kind == "inference":
             return _benchmark_inference(args.config, as_json)
         if args.command == "evidence" and args.evidence_kind == "export":
