@@ -28,6 +28,7 @@ def build_cpp(dest: Path | None = None, *, quiet: bool = False) -> Path | None:
     output = target_dir / output_name()
     sources = [
         ROOT / "native" / "cpp" / "src" / "boxindex.cpp",
+        ROOT / "native" / "cpp" / "src" / "imageops.cpp",
         ROOT / "native" / "cpp" / "src" / "nativecpp.cpp",
     ]
     command = [

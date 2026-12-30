@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,7 +28,7 @@ from skerry6.utils.errors import PipelineError, SkerryError
 from skerry6.utils.logging import StructuredLogger
 from skerry6.utils.versions import runtime_versions
 from skerry6.version import __version__
-from skerry6.vision.anomalies import anomaly_summary, extract_anomaly_regions
+from skerry6.vision.anomalies import anomaly_summary, extract_anomaly_regions, regions_from_stats
 from skerry6.vision.detection import Detection
 from skerry6.vision.measurements import mask_measurements
 from skerry6.vision.postprocess import (
@@ -38,6 +39,7 @@ from skerry6.vision.postprocess import (
 )
 from skerry6.vision.segmentation import (
     SegmentationMask,
+    component_stats,
     connected_components,
     merge_tile_probabilities,
 )
@@ -53,11 +55,14 @@ def _tile_probabilities(image: np.ndarray, baseline: ClassicalSurfaceBaseline, c
     height, width = image.shape[0], image.shape[1]
     tiles: list[Tile] = plan_tiles(width, height, config.tiling.tile_size, config.tiling.overlap, config.tiling.max_tiles)
     tile_maps: list[dict[str, Any]] = []
-    for tile in tiles:
-        crop = image[tile.y : tile.y_max, tile.x : tile.x_max]
-        probability = baseline.probability_map(crop)
-        tile_maps.append(
-            {
+    workers = min(4, os.cpu_count() or 1) if len(tiles) > 4 else 1
+    if workers > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def evaluate(tile: Tile) -> dict[str, Any]:
+            crop = image[tile.y : tile.y_max, tile.x : tile.x_max]
+            probability = baseline.probability_map(crop)
+            return {
                 "index": tile.index,
                 "x": tile.x,
                 "y": tile.y,
@@ -66,7 +71,24 @@ def _tile_probabilities(image: np.ndarray, baseline: ClassicalSurfaceBaseline, c
                 "overlap": config.tiling.overlap,
                 "probability": probability,
             }
-        )
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            tile_maps = list(pool.map(evaluate, tiles))
+    else:
+        for tile in tiles:
+            crop = image[tile.y : tile.y_max, tile.x : tile.x_max]
+            probability = baseline.probability_map(crop)
+            tile_maps.append(
+                {
+                    "index": tile.index,
+                    "x": tile.x,
+                    "y": tile.y,
+                    "width": tile.width,
+                    "height": tile.height,
+                    "overlap": config.tiling.overlap,
+                    "probability": probability,
+                }
+            )
     merged = merge_tile_probabilities(tile_maps, (height, width), blend_overlap=True)
     provenance = [
         {"index": t["index"], "x": t["x"], "y": t["y"], "width": t["width"], "height": t["height"], "overlap": t["overlap"]}
@@ -77,9 +99,30 @@ def _tile_probabilities(image: np.ndarray, baseline: ClassicalSurfaceBaseline, c
 
 def _reference_detections(probability: np.ndarray, threshold: float) -> list[Detection]:
     binary = probability >= threshold
+    height, width = probability.shape
+    native = component_stats(binary, probability)
+    if native is not None:
+        stats, scores = native
+        native_detections: list[Detection] = []
+        for index, (_, x0, y0, x1, y1, area) in enumerate(stats):
+            if area < 12:
+                continue
+            box = (float(x0), float(y0), float(x1), float(y1))
+            confidence = scores[index] if index < len(scores) else 0.0
+            native_detections.append(
+                Detection(
+                    class_id=0,
+                    label="surface_region_candidate",
+                    confidence=min(max(confidence, 0.0), 1.0),
+                    box=box,
+                    clipped=False,
+                    normalized_box=normalize_box(box, width, height),
+                    extra={"backend": "reference_surface_baseline", "calibrated_probability": False},
+                )
+            )
+        return non_max_suppression(native_detections, 0.5, class_aware=True)
     labels, count = connected_components(binary)
     detections: list[Detection] = []
-    height, width = probability.shape
     for component in range(1, count + 1):
         component_mask = labels == component
         area = int(np.count_nonzero(component_mask))
@@ -133,8 +176,9 @@ def inspect_image(
     started_at = _now()
     source = Path(path)
     try:
+        preview_max_edge = cfg.scan_max_edge if cfg.preset == "fast" else None
         with clock.measure("decode_and_validate"):
-            image, asset = load_image(source, cfg.resources, apply_orientation_flag=cfg.apply_orientation)
+            image, asset = load_image(source, cfg.resources, apply_orientation_flag=cfg.apply_orientation, preview_max_edge=preview_max_edge)
         asset_id = asset["asset_id"]
         with log.stage("inspect_image", asset_id=asset_id):
             with clock.measure("quality"):
@@ -209,12 +253,17 @@ def inspect_image(
                     mask = SegmentationMask(class_id=0, label="crack_candidate", probability=probability, threshold=0.5)
                     binary = mask.binary()
                 with clock.measure("postprocessing"):
-                    regions = extract_anomaly_regions(mask, min_area_pixels=12, max_regions=128)
+                    native_stats = component_stats(binary, probability)
+                    stats = native_stats[0] if native_stats is not None else None
+                    if native_stats is not None:
+                        regions = regions_from_stats(mask.label, native_stats[0], native_stats[1], 12, 128)
+                    else:
+                        regions = extract_anomaly_regions(mask, min_area_pixels=12, max_regions=128)
                     anomalies_payload = {"regions": regions, "summary": anomaly_summary(regions)}
                     segmentation_payload = mask.to_record()
                     segmentation_payload["tiles"] = tile_provenance
                     segmentation_payload["source_coordinate_restoration"] = "full_frame_blended_overlap"
-                    measurements_payload = mask_measurements(binary)
+                    measurements_payload = mask_measurements(binary, stats=stats)
                     if regions:
                         pixel_points = np.array(
                             [[(r["bbox_xyxy"][0] + r["bbox_xyxy"][2]) / 2.0, (r["bbox_xyxy"][1] + r["bbox_xyxy"][3]) / 2.0] for r in regions],
@@ -234,6 +283,17 @@ def inspect_image(
                         {"op": "tile_plan", "tile_size": cfg.tiling.tile_size, "overlap": cfg.tiling.overlap, "tiles": tile_provenance},
                     ],
                 }
+            preprocessing_payload["preset"] = cfg.preset
+            if cfg.preset != "balanced":
+                preprocessing_payload["operations"] = [
+                    *preprocessing_payload.get("operations", []),
+                    {
+                        "op": "scan_preset",
+                        "preset": cfg.preset,
+                        "preview_applied": bool(asset.get("preview_applied")),
+                        "preview_max_edge": asset.get("preview_max_edge"),
+                    },
+                ]
             with clock.measure("geospatial"):
                 geospatial_payload = _geospatial_payload(pixel_points, geospatial_context, asset)
             warnings: list[str] = []

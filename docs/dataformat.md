@@ -10,7 +10,7 @@ Required fields:
 |---|---|---|
 | `schema_version` | string | `1.0.0` |
 | `bundle_id` | string | 32 hex chars derived from asset, model, and config digests |
-| `software_version` | string | `0.2.24` |
+| `software_version` | string | `0.2.25` |
 | `product_milestone` | string | `01.0 BETA` |
 | `task` | string | `surface_segmentation`, `object_detection`, or `quality_only` |
 | `asset` | object | Immutable source identity and metadata |

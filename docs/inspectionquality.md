@@ -1,8 +1,8 @@
-# Inspection quality, tiling, and defect evidence (v0.2.24)
+# Inspection quality, tiling, and defect evidence (v0.2.25)
 
 ## Scope
 
-Skerry-6 v0.2.24 is a camera-first inspection core for fixed infrastructure assets. It turns permitted images and survey records into reviewable visual evidence. It is not a flight controller, navigation stack, surveillance platform, or safety-certification tool. It does not infer identity, track or predict moving people or vehicles, or measure crack depth, subsurface condition, or structural capacity from ordinary RGB images.
+Skerry-6 v0.2.25 is a camera-first inspection core for fixed infrastructure assets. It turns permitted images and survey records into reviewable visual evidence. It is not a flight controller, navigation stack, surveillance platform, or safety-certification tool. It does not infer identity, track or predict moving people or vehicles, or measure crack depth, subsurface condition, or structural capacity from ordinary RGB images.
 
 ## Image quality gate
 
@@ -17,6 +17,8 @@ Skerry-6 v0.2.24 is a camera-first inspection core for fixed infrastructure asse
 - optional ground sampling distance and declared calibration status.
 
 Recommendations are task-specific (`object_detection`, `surface_segmentation`, `quality_only`). Thresholds are in `QualityThresholds` and must be calibrated for camera, material, capture distance, resolution, lighting, and target defect size. A single sharpness score is not a universal acceptance threshold. The pipeline keeps the existing `quality` record keys and adds `recommendation`, `reason_codes`, `calibration_status`, and `processing_trace`.
+
+Since v0.2.25, the quality metrics run in a C++ kernel when the compiled engine is available, with a tested Python fallback (`SKERRY6_FORCE_PYTHON=1`). `InspectionConfig(preset="fast")` caps the analyzed working image at `scan_max_edge` (default 1600 px) and records `preview_applied`, `preview_max_edge`, and `working_scale` in asset evidence. Recommendations then describe the working preview. Use `preset="balanced"` for full-resolution tiled analysis of large images. Resource limits allow up to 30000x30000 dimensions, 300,000,000 pixels, and 1 GiB decoded RGB; these extreme limits were not exercised locally.
 
 ## Photometric normalization
 

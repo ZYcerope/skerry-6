@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+from functools import lru_cache
 from typing import Any
 
 OPTIONAL_MODULES = {
@@ -22,6 +23,7 @@ OPTIONAL_MODULES = {
 }
 
 
+@lru_cache(maxsize=1)
 def probe_backends() -> dict[str, Any]:
     from skerry6.runtime.cppbridge import cpp_available, cpp_version
     from skerry6.runtime.native import active_tiling_backend

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +17,30 @@ from skerry6.utils.errors import InputValidationError, ResourceLimitError, Unsup
 Image.MAX_IMAGE_PIXELS = None
 
 
-def _decode(path: Path) -> np.ndarray:
+def _fit_size(width: int, height: int, max_edge: int | None) -> tuple[int, int]:
+    if max_edge is None:
+        return width, height
+    long_edge = max(width, height)
+    if long_edge <= max_edge:
+        return width, height
+    scale = float(max_edge) / float(long_edge)
+    return max(1, int(round(width * scale))), max(1, int(round(height * scale)))
+
+
+def _decode(path: Path, preview_size: tuple[int, int] | None = None) -> np.ndarray:
     try:
         with Image.open(path) as image:
+            if preview_size is not None:
+                with contextlib.suppress(Exception):
+                    image.draft("RGB", preview_size)
             image.load()
-            array = np.asarray(image)
+            if preview_size is not None:
+                rgb_image = image.convert("RGB") if image.mode != "RGB" else image
+                if rgb_image.size != preview_size:
+                    rgb_image = rgb_image.resize(preview_size, Image.Resampling.BILINEAR)
+                array = np.asarray(rgb_image)
+            else:
+                array = np.asarray(image)
     except Image.DecompressionBombError as exc:
         raise ResourceLimitError("decoded pixel count exceeds safety limit", stage="imageinput") from exc
     except Exception as exc:
@@ -28,7 +48,7 @@ def _decode(path: Path) -> np.ndarray:
     return ensure_rgb(array)
 
 
-def load_image(path: str | Path, limits: ResourceLimits | None = None, *, apply_orientation_flag: bool = True) -> tuple[np.ndarray, dict[str, Any]]:
+def load_image(path: str | Path, limits: ResourceLimits | None = None, *, apply_orientation_flag: bool = True, preview_max_edge: int | None = None) -> tuple[np.ndarray, dict[str, Any]]:
     settings = limits or ResourceLimits()
     target = Path(path)
     if not target.exists() or not target.is_file():
@@ -54,14 +74,23 @@ def load_image(path: str | Path, limits: ResourceLimits | None = None, *, apply_
         raise ResourceLimitError("image pixel count exceeds limits", stage="imageinput", details={"pixels": width * height})
     if width * height * 3 > settings.max_decoded_bytes:
         raise ResourceLimitError("decoded image memory exceeds limits", stage="imageinput", details={"bytes": width * height * 3})
-    decoded = _decode(target)
-    if decoded.shape[0] != height or decoded.shape[1] != width:
-        raise InputValidationError("decoded dimensions differ from header dimensions", stage="imageinput")
+    target_width, target_height = _fit_size(width, height, preview_max_edge)
+    preview_size = (target_width, target_height) if (target_width, target_height) != (width, height) else None
+    decoded = _decode(target, preview_size)
+    if preview_size is None:
+        if decoded.shape[0] != height or decoded.shape[1] != width:
+            raise InputValidationError("decoded dimensions differ from header dimensions", stage="imageinput")
+    else:
+        if decoded.shape[0] != target_height or decoded.shape[1] != target_width:
+            raise InputValidationError("preview dimensions differ from expected size", stage="imageinput")
     orientation = int(metadata.get("exif_orientation", 1))
     working = decoded
     if apply_orientation_flag and orientation != 1:
         working = apply_orientation(decoded, orientation)
-    oriented_width, oriented_height = oriented_dimensions(width, height, orientation if apply_orientation_flag else 1)
+    decoded_height, decoded_width = int(decoded.shape[0]), int(decoded.shape[1])
+    oriented_width, oriented_height = oriented_dimensions(decoded_width, decoded_height, orientation if apply_orientation_flag else 1)
+    preview_applied = preview_size is not None
+    working_scale = round(float(max(oriented_width, oriented_height)) / float(max(width, height)), 6)
     record = {
         "asset_id": sha256_file(target),
         "source_name": target.name,
@@ -74,6 +103,9 @@ def load_image(path: str | Path, limits: ResourceLimits | None = None, *, apply_
         "working_height": oriented_height,
         "exif_orientation": orientation,
         "orientation_applied": bool(apply_orientation_flag and orientation != 1),
+        "preview_applied": preview_applied,
+        "preview_max_edge": preview_max_edge if preview_applied else None,
+        "working_scale": working_scale,
         "color_space": "RGB",
         "dtype": str(working.dtype),
         "make": metadata.get("make"),

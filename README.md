@@ -11,9 +11,9 @@
 
 | Field | Value |
 |---|---|
-| Software version | `0.2.24` |
+| Software version | `0.2.25` |
 | Product maturity milestone | `01.0 BETA` |
-| Snapshot date | `2026-12-29` |
+| Snapshot date | `2026-12-30` |
 | Primary languages | Python, Rust, and C++ |
 | Optional accelerator sources | CUDA, Triton, Shell, and Mojo |
 | Experimental language | Blood (optional, pre-alpha, not verified in this snapshot) |
@@ -92,10 +92,11 @@ Outputs: JSON evidence bundle (`schema_version` `1.0.0`), optional GeoJSON for v
 | Camera calibration records | Implemented | Schema validation and distortion round-trip tests |
 | Geospatial association | Experimental | Available only with validated calibration, pose, plane, CRS, uncertainty, and control provenance |
 | Python/Rust acceleration | Experimental | Rust crate tests pass; PyO3 extension built and parity tested |
-| C++ acceleration | Implemented for box index and tracker matching | Shared library built from `native/cpp/`, loaded with ctypes, fallback tested |
+| C++ acceleration | Implemented for box index, tracker matching, quality metrics, surface baseline, connected components, and RLE | Shared library built from `native/cpp/`, loaded with ctypes, Python fallback parity tested |
 | Blood metadata experiment | Optional experimental, unverified | Compiler absent; script skips with explicit status |
 | 200 ms p95 neural inference target | Unverified | No GPU, target device, or RF-DETR weights available |
-| Reference baseline CPU latency | Measured on container CPU | 640x480 single image: p50 97.98 ms, p95 141.00 ms, mean 106.77 ms (see [docs/performance.md](docs/performance.md)) |
+| Reference baseline CPU latency | Measured on container CPU | 640x480 single image: p50 33.83 ms, p95 41.51 ms, mean 34.69 ms (see [docs/performance.md](docs/performance.md)) |
+| Fast scan preset and large images | Implemented | `--preset fast` with recorded preview cap; tested on 4000x3000, 8000x6000, and a 13000 px wide image; balanced keeps full resolution |
 | Tracker index backends | Measured on synthetic frames | Mean per 60-frame sequence: 40.06 ms C++ native (0.67 ms/frame), 109.36 ms Python grid, 157.00 ms brute; identical snapshots; 5-run CV about 4% (see [docs/performance.md](docs/performance.md)) |
 | Python target | 3.15 configured | Classifiers, Ruff/mypy target, and CI matrix include 3.15; local verification ran on Python 3.12.3 |
 
@@ -308,7 +309,7 @@ Use `--no-tracking` to disable tracking. Frames include `track_ids`, and the res
 {
   "schema_version": "1.0.0",
   "bundle_id": "40c491b69de76239b23c179fb1af94a9",
-  "software_version": "0.2.24",
+  "software_version": "0.2.25",
   "product_milestone": "01.0 BETA",
   "task": "surface_segmentation",
   "asset": {
@@ -350,18 +351,18 @@ The example is shortened; RLE counts are omitted here. See [docs/dataformat.md](
 
 ## Performance methodology and measured results
 
-Measured results for 0.2.24 include the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations, plus synthetic stage latency for the quality gate, photometric normalization, repeat-survey registration, tiling reconstruction, defect metrics, and condition trend (see [docs/performance.md](docs/performance.md)).
+Measured results for 0.2.25 include the full inspection path of the deterministic reference baseline on a 2-vCPU container (`Linux 4.19.0-gvisor`, CPU model not exposed), 640x480 PNG, batch size 1, 3 warm-up iterations, 30 timed iterations, plus synthetic stage latency for the quality gate, photometric normalization, repeat-survey registration, tiling reconstruction, defect metrics, and condition trend (see [docs/performance.md](docs/performance.md)).
 
-| Metric | Value |
-|---|---|
-| p50 | 97.98 ms |
-| p90 | 131.65 ms |
-| p95 | 141.00 ms |
-| p99 | 147.42 ms |
-| min / max | 87.49 ms / 147.42 ms |
-| mean | 106.77 ms |
-| throughput | 9.37 images/s |
-| slowest stage mean | postprocessing 47.28 ms, preprocessing 31.23 ms |
+| Metric | 0.2.24 | 0.2.25 |
+|---|---:|---:|
+| p50 | 97.98 ms | 33.83 ms |
+| p90 | 131.65 ms | 38.78 ms |
+| p95 | 141.00 ms | 41.51 ms |
+| p99 | 147.42 ms | 41.69 ms |
+| min / max | 87.49 / 147.42 ms | 30.35 / 41.69 ms |
+| mean | 106.77 ms | 34.69 ms |
+| throughput | 9.37 images/s | 28.83 images/s |
+| slowest stage mean | postprocessing 47.28 ms, preprocessing 31.23 ms | decode and validate 15.21 ms, quality 9.83 ms |
 
 Reproduce with `python scripts/runbenchmarks.py . 30 3`. This result is **not** a neural inference measurement. The 200 ms p95 objective for RF-DETR or any trained model remains **unverified**.
 
@@ -369,11 +370,11 @@ A second benchmark compares the tracker box index backends on 60 synthetic frame
 
 | Backend | Mean per sequence | p95 per sequence | ms per frame | Max ms/frame | Run-mean CV |
 |---|---|---|---|---|---|
-| C++ `native` | 40.06 ms | 44.48 ms | 0.67 | 0.96 | 4.18% |
-| Python `grid` | 109.36 ms | 126.30 ms | 1.82 | 2.83 | 4.38% |
-| Python `brute` | 157.00 ms | 181.95 ms | 2.62 | 3.33 | 4.02% |
+| C++ `native` | 44.00 ms | 55.16 ms | 0.73 | 1.00 | 5.28% |
+| Python `grid` | 113.74 ms | 133.18 ms | 1.90 | 2.50 | 3.66% |
+| Python `brute` | 166.71 ms | 196.82 ms | 2.78 | 3.78 | 6.70% |
 
-Final track snapshots matched across all three backends. The `native` mean was 2.73x faster than `grid` and 3.92x faster than `brute` in this run. These measurements cover only the tracker update loop on synthetic detections, include ctypes overhead, and are not end-to-end video or neural latency. Reproduce with `python scripts/buildcpp.py` and `python scripts/benchmarktracker.py . 20 60 100 12 5`. See [docs/performance.md](docs/performance.md).
+Final track snapshots matched across all three backends. The `native` mean was 2.58x faster than `grid` and 3.79x faster than `brute` in this rerun; matcher code is unchanged from 0.2.24, so the difference from the earlier run is container variance. These measurements cover only the tracker update loop on synthetic detections, include ctypes overhead, and are not end-to-end video or neural latency. Reproduce with `python scripts/buildcpp.py` and `python scripts/benchmarktracker.py . 20 60 100 12 5`. See [docs/performance.md](docs/performance.md).
 
 ## Research datasets and license status
 
@@ -400,8 +401,8 @@ See [SECURITY.md](SECURITY.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap and changelog
 
-- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.24 with truthful status.
-- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.24.
+- [CHANGELOG.md](CHANGELOG.md) lists the planned release sequence from 0.1.1 through 0.2.25 with truthful status.
+- [docs/roadmap.md](docs/roadmap.md) lists work beyond 0.2.25.
 
 ## Citation and license
 
@@ -421,4 +422,16 @@ No trained weights, accelerators, GPU stacks, or real-world infrastructure datas
 
 Skerry-6 source is licensed under the PolyForm Noncommercial License 1.0.0. Commercial use is not permitted. The `Required Notice: Copyright 2026 Skerry-6 Maintainer` line and the license URL are kept in `LICENSE` and `NOTICE`. Third-party dependencies, weights, and datasets keep their own licenses.
 
-`tests/unit/test_bulkimages.py` runs the quality gate over 1,200 generated synthetic images, a determinism batch, 24 full pipeline bundle checks, and license consistency checks without network access. `scripts/testinternetimages.py` is an optional explicit network test for internet images: Wikimedia Commons mode filters to libre licenses (CC0, public domain, CC BY, CC BY-SA; NC and ND excluded), while `--source picsum` uses seeded Lorem Picsum thumbnails. It downloads temporary 320 px thumbnails, records failure and latency data in ignored local reports, and deletes the images. No images are committed or fetched at runtime. Internet runs measure ingestion robustness and latency only; thumbnail resolution triggers `request_recapture` on all processed images and does not measure defect accuracy. See [docs/decisions/024versionaudit.md](docs/decisions/024versionaudit.md) for measured counts and limits.
+`tests/unit/test_bulkimages.py` runs the quality gate over 1,200 generated synthetic images, a determinism batch, 24 full pipeline bundle checks, and license consistency checks without network access. `scripts/testinternetimages.py` is an optional explicit network test for internet images: Wikimedia Commons mode filters to libre licenses (CC0, public domain, CC BY, CC BY-SA; NC and ND excluded), while `--source picsum` uses seeded Lorem Picsum images. It downloads temporary images, records failure, license qualification, and latency data in ignored local reports, and deletes the images. No images are committed or fetched at runtime. Internet runs measure ingestion robustness and latency only; low-resolution thumbnails trigger `request_recapture` on processed images and do not measure defect accuracy. See [docs/decisions/024versionaudit.md](docs/decisions/024versionaudit.md) for measured counts and limits.
+
+## Fast scanning and large images (v0.2.25)
+
+Version 0.2.25 focuses on scan speed, large full-color images, and runtime license checks:
+
+- New C++ image kernels in `native/cpp/src/imageops.cpp` for quality metrics, surface-baseline probability maps, connected-component statistics, and RLE encoding. The Python reference path remains and is tested for parity with `SKERRY6_FORCE_PYTHON=1`.
+- `InspectionConfig(preset="fast")` caps the analyzed working image at `scan_max_edge` (default 1600 px), records `preview_applied`, `preview_max_edge`, and `working_scale` in asset evidence, and keeps source dimensions. `balanced` keeps full resolution; `full` is accepted as an explicit full-resolution preset. CLI: `skerry6 inspect image photo.jpg --preset fast --scan-max-edge 1600`.
+- Resource limits now allow files up to 256 MiB, dimensions up to 30000x30000, 300,000,000 pixels, and 1 GiB decoded RGB. Tested locally on synthetic 4000x3000 and 8000x6000 images, on five 4000x3000 internet photos, and on a 13000x48 image above the previous width limit; extreme configured limits were not exercised.
+- Measured speed: 640x480 reference path p50 33.83 ms and p95 41.51 ms (formerly 97.98 ms and 141.00 ms); 1000 seeded 320x240 internet thumbnails p50 15.01 ms and p95 27.79 ms with 0 failures; 8000x6000 full-color synthetic image with fast preset p50 358 ms; balanced full-resolution 8000x6000 p50 6.49 s; five 4000x3000 internet photos p50 449 ms fast and 2.61 s balanced on the 2-vCPU container.
+- `src/skerry6/datasets/licensecheck.py` provides an explicit license allowlist (version `1.0.0`) and the internet test script runs the qualification check at runtime on every downloaded image, records the result per image, and rejects NC, ND, unknown, or conflicting-license records. The Wikimedia Commons run after cooldown processed 30/30 standard 1920 px thumbnails with 0 failures and 30/30 qualified licenses.
+
+See [docs/performance.md](docs/performance.md) and [docs/decisions/025versionaudit.md](docs/decisions/025versionaudit.md) for full tables, commands, and limitations. These measurements are CPU-only, synthetic or generic internet images, and not a neural inference or defect-accuracy claim.

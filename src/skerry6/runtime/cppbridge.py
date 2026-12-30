@@ -43,10 +43,27 @@ def _configure(lib: Any) -> None:
         ctypes.POINTER(ctypes.c_int),
     ]
     lib.skerry6_index_query.restype = ctypes.c_int
-    lib.skerry6_free_ints.argtypes = [ctypes.POINTER(ctypes.c_int)]
+    lib.skerry6_free_ints.argtypes = [ctypes.c_void_p]
     lib.skerry6_free_ints.restype = None
-    lib.skerry6_free_doubles.argtypes = [ctypes.POINTER(ctypes.c_double)]
+    lib.skerry6_free_doubles.argtypes = [ctypes.c_void_p]
     lib.skerry6_free_doubles.restype = None
+    lib.skerry6_component_stats.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)),
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)),
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_double)),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    lib.skerry6_component_stats.restype = ctypes.c_int
+    lib.skerry6_rle_encode.argtypes = [ctypes.c_void_p, ctypes.c_longlong, ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)), ctypes.POINTER(ctypes.c_int)]
+    lib.skerry6_rle_encode.restype = ctypes.c_int
+    lib.skerry6_quality_metrics.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_double), ctypes.c_int]
+    lib.skerry6_quality_metrics.restype = ctypes.c_int
+    lib.skerry6_surface_probability.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_void_p, ctypes.c_int]
+    lib.skerry6_surface_probability.restype = ctypes.c_int
     lib.skerry6_index_stats.argtypes = [
         ctypes.c_void_p,
         ctypes.POINTER(ctypes.c_longlong),
@@ -266,3 +283,132 @@ def greedy_assign(
     finally:
         lib.skerry6_free_ints(out_pairs)
         lib.skerry6_free_doubles(out_ious)
+
+
+def cpp_component_stats(
+    binary: Any,
+    probability: Any | None,
+    *,
+    include_labels: bool = True,
+) -> tuple[Any, list[tuple[int, int, int, int, int, int]], list[float]] | None:
+    import numpy as np
+
+    lib = _load()
+    if lib is None:
+        return None
+    mask = np.ascontiguousarray(binary, dtype=np.uint8)
+    if mask.ndim != 2 or mask.shape[0] <= 0 or mask.shape[1] <= 0:
+        return None
+    height, width = int(mask.shape[0]), int(mask.shape[1])
+    probability_ptr: Any = None
+    probability_array: Any = None
+    if probability is not None:
+        probability_array = np.ascontiguousarray(probability, dtype=np.float32)
+        if probability_array.shape != (height, width):
+            return None
+        probability_ptr = probability_array.ctypes.data
+    labels_ptr = ctypes.POINTER(ctypes.c_int32)()
+    stats_ptr = ctypes.POINTER(ctypes.c_int32)()
+    scores_ptr = ctypes.POINTER(ctypes.c_double)()
+    count = ctypes.c_int(0)
+    status = lib.skerry6_component_stats(
+        mask.ctypes.data,
+        width,
+        height,
+        probability_ptr,
+        ctypes.byref(labels_ptr) if include_labels else None,
+        ctypes.byref(stats_ptr),
+        ctypes.byref(scores_ptr),
+        ctypes.byref(count),
+    )
+    if status != 0:
+        raise _error(status)
+    try:
+        labels: Any = None
+        if include_labels:
+            total_labels = height * width
+            labels = np.ctypeslib.as_array(labels_ptr, shape=(total_labels,)).reshape(height, width).copy()
+        component_count = int(count.value)
+        stats: list[tuple[int, int, int, int, int, int]] = []
+        if component_count > 0:
+            raw_stats = np.ctypeslib.as_array(stats_ptr, shape=(component_count * 7,))
+            for index in range(component_count):
+                base = index * 7
+                stats.append(
+                    (
+                        int(raw_stats[base]),
+                        int(raw_stats[base + 1]),
+                        int(raw_stats[base + 2]),
+                        int(raw_stats[base + 3]),
+                        int(raw_stats[base + 4]),
+                        int(raw_stats[base + 5]),
+                    )
+                )
+        scores: list[float] = []
+        if component_count > 0:
+            raw_scores = np.ctypeslib.as_array(scores_ptr, shape=(component_count,))
+            scores = [float(value) for value in raw_scores.tolist()]
+        return labels, stats, scores
+    finally:
+        if include_labels:
+            lib.skerry6_free_ints(labels_ptr)
+        lib.skerry6_free_ints(stats_ptr)
+        lib.skerry6_free_doubles(scores_ptr)
+
+
+def cpp_rle_counts(flat: Any) -> list[int] | None:
+    import numpy as np
+
+    lib = _load()
+    if lib is None:
+        return None
+    values = np.ascontiguousarray(flat, dtype=np.uint8).reshape(-1)
+    if values.size == 0:
+        return None
+    counts_ptr = ctypes.POINTER(ctypes.c_int32)()
+    count = ctypes.c_int(0)
+    status = lib.skerry6_rle_encode(values.ctypes.data, int(values.size), ctypes.byref(counts_ptr), ctypes.byref(count))
+    if status != 0:
+        raise _error(status)
+    try:
+        total = int(count.value)
+        if total <= 0:
+            return []
+        array = np.ctypeslib.as_array(counts_ptr, shape=(total,))
+        return [int(value) for value in array.tolist()]
+    finally:
+        lib.skerry6_free_ints(counts_ptr)
+
+
+def cpp_quality_signals(rgb: Any) -> list[float] | None:
+    import numpy as np
+
+    lib = _load()
+    if lib is None:
+        return None
+    image = np.ascontiguousarray(rgb, dtype=np.uint8)
+    if image.ndim != 3 or image.shape[2] != 3 or image.shape[0] <= 0 or image.shape[1] <= 0:
+        return None
+    height, width = int(image.shape[0]), int(image.shape[1])
+    output = (ctypes.c_double * 16)()
+    status = lib.skerry6_quality_metrics(image.ctypes.data, width, height, output, 16)
+    if status != 0:
+        raise _error(status)
+    return [float(value) for value in output]
+
+
+def cpp_surface_probability(rgb: Any, window: int, sensitivity: float) -> Any | None:
+    import numpy as np
+
+    lib = _load()
+    if lib is None:
+        return None
+    image = np.ascontiguousarray(rgb, dtype=np.uint8)
+    if image.ndim != 3 or image.shape[2] != 3 or image.shape[0] <= 0 or image.shape[1] <= 0:
+        return None
+    height, width = int(image.shape[0]), int(image.shape[1])
+    output = np.zeros((height, width), dtype=np.float32)
+    status = lib.skerry6_surface_probability(image.ctypes.data, width, height, int(window), float(sensitivity), output.ctypes.data, int(output.size))
+    if status != 0:
+        raise _error(status)
+    return output

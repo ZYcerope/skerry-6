@@ -29,7 +29,7 @@ Skerry-6 is a camera-first computer vision and geospatial evidence engine for vi
 - YOLO-family models.
 - Automatic download or upload of private data.
 
-## Success criteria for 0.2.24
+## Success criteria for 0.2.25
 
 - A tested CPU vertical slice from image input to validated evidence bundle.
 - Explicit capability status that matches code and tests.

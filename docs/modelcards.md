@@ -1,4 +1,4 @@
-# Model cards (v0.2.24)
+# Model cards (v0.2.25)
 
 No trained model checkpoint is shipped in this repository. The cards below describe the reference baselines present in the code and the candidate models that are gated by license review and explicit model manifests. No accuracy claim is made for infrastructure defects.
 

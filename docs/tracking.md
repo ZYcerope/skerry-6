@@ -1,6 +1,6 @@
 # Tracking and Association
 
-Version 0.2.24 wires the deterministic tracker into the video pipeline and CLI and uses a compiled C++23 box index with Python fallback.
+Version 0.2.25 wires the deterministic tracker into the video pipeline and CLI and uses a compiled C++23 box index with Python fallback.
 
 ## MultiObjectTracker
 

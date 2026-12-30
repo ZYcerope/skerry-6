@@ -8,11 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class ResourceLimits(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    max_file_bytes: int = Field(default=64 * 1024 * 1024, gt=0)
-    max_width: int = Field(default=12000, gt=0)
-    max_height: int = Field(default=12000, gt=0)
-    max_pixels: int = Field(default=80_000_000, gt=0)
-    max_decoded_bytes: int = Field(default=512 * 1024 * 1024, gt=0)
+    max_file_bytes: int = Field(default=256 * 1024 * 1024, gt=0)
+    max_width: int = Field(default=30000, gt=0)
+    max_height: int = Field(default=30000, gt=0)
+    max_pixels: int = Field(default=300_000_000, gt=0)
+    max_decoded_bytes: int = Field(default=1024 * 1024 * 1024, gt=0)
 
 
 class VideoLimits(BaseModel):
@@ -58,6 +58,8 @@ class InspectionConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     task: Literal["object_detection", "surface_segmentation", "quality_only"] = "surface_segmentation"
+    preset: Literal["fast", "balanced", "full"] = "balanced"
+    scan_max_edge: int = Field(default=1600, gt=0)
     resources: ResourceLimits = Field(default_factory=ResourceLimits)
     quality: QualityThresholds = Field(default_factory=QualityThresholds)
     tiling: TilingSettings = Field(default_factory=TilingSettings)

@@ -13,6 +13,15 @@ def encode_rle(mask: np.ndarray) -> dict[str, Any]:
     if binary.ndim != 2:
         raise InputValidationError("mask must be two-dimensional", stage="segmentation")
     flat = binary.reshape(-1)
+    from skerry6.runtime.cppbridge import cpp_rle_counts
+
+    native_counts = cpp_rle_counts(flat)
+    if native_counts is None:
+        from skerry6.runtime.native import native_encode_rle
+
+        native_counts = native_encode_rle(flat.tolist())
+    if native_counts is not None:
+        return {"size": [int(binary.shape[0]), int(binary.shape[1])], "counts": native_counts, "starts_with": False}
     counts: list[int] = []
     current = False
     run = 0
@@ -81,10 +90,29 @@ class SegmentationMask:
         }
 
 
+def component_stats(binary: np.ndarray, probability: np.ndarray | None = None) -> tuple[list[tuple[int, int, int, int, int, int]], list[float]] | None:
+    array = np.asarray(binary, dtype=bool)
+    if array.ndim != 2:
+        raise InputValidationError("mask must be two-dimensional", stage="segmentation")
+    from skerry6.runtime.cppbridge import cpp_component_stats
+
+    native = cpp_component_stats(array, probability, include_labels=False)
+    if native is None:
+        return None
+    _, stats, scores = native
+    return stats, scores
+
+
 def connected_components(mask: np.ndarray) -> tuple[np.ndarray, int]:
     binary = np.asarray(mask, dtype=bool)
     if binary.ndim != 2:
         raise InputValidationError("mask must be two-dimensional", stage="segmentation")
+    from skerry6.runtime.cppbridge import cpp_component_stats
+
+    native = cpp_component_stats(binary, None, include_labels=True)
+    if native is not None:
+        labels, stats, _ = native
+        return labels, len(stats)
     height, width = binary.shape
     labels = np.zeros((height, width), dtype=np.int32)
     current = 0
@@ -106,6 +134,11 @@ def connected_components(mask: np.ndarray) -> tuple[np.ndarray, int]:
 
 def merge_tile_probabilities(tiles_meta: list[dict[str, Any]], canonical_size: tuple[int, int], blend_overlap: bool = True) -> np.ndarray:
     height, width = canonical_size
+    if len(tiles_meta) == 1:
+        only = tiles_meta[0]
+        prob = np.asarray(only["probability"], dtype=np.float32)
+        if int(only["x"]) == 0 and int(only["y"]) == 0 and prob.shape == (height, width):
+            return np.clip(prob, 0.0, 1.0)
     accumulator = np.zeros((height, width), dtype=np.float32)
     weights = np.zeros((height, width), dtype=np.float32)
     for meta in tiles_meta:
@@ -122,18 +155,20 @@ def merge_tile_probabilities(tiles_meta: list[dict[str, Any]], canonical_size: t
             at_right = x + tile_w < width
             at_bottom = y + tile_h < height
             if overlap > 0:
-                for i in range(min(overlap, tile_w)):
-                    ramp = (i + 1) / (overlap + 1)
+                horizontal_k = min(overlap, tile_w)
+                if horizontal_k > 0:
+                    ramp_x = np.arange(1, horizontal_k + 1, dtype=np.float32) / float(overlap + 1)
                     if at_left:
-                        weight_map[:, i] = np.minimum(weight_map[:, i], ramp)
+                        weight_map[:, :horizontal_k] = np.minimum(weight_map[:, :horizontal_k], ramp_x[None, :])
                     if at_right:
-                        weight_map[:, tile_w - 1 - i] = np.minimum(weight_map[:, tile_w - 1 - i], ramp)
-                for j in range(min(overlap, tile_h)):
-                    ramp = (j + 1) / (overlap + 1)
+                        weight_map[:, tile_w - horizontal_k :] = np.minimum(weight_map[:, tile_w - horizontal_k :], ramp_x[::-1][None, :])
+                vertical_k = min(overlap, tile_h)
+                if vertical_k > 0:
+                    ramp_y = np.arange(1, vertical_k + 1, dtype=np.float32) / float(overlap + 1)
                     if at_top:
-                        weight_map[j, :] = np.minimum(weight_map[j, :], ramp)
+                        weight_map[:vertical_k, :] = np.minimum(weight_map[:vertical_k, :], ramp_y[:, None])
                     if at_bottom:
-                        weight_map[tile_h - 1 - j, :] = np.minimum(weight_map[tile_h - 1 - j, :], ramp)
+                        weight_map[tile_h - vertical_k :, :] = np.minimum(weight_map[tile_h - vertical_k :, :], ramp_y[::-1][:, None])
         accumulator[y : y + tile_h, x : x + tile_w] += prob * weight_map
         weights[y : y + tile_h, x : x + tile_w] += weight_map
     merged = np.zeros((height, width), dtype=np.float32)

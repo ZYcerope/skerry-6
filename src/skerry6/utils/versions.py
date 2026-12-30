@@ -3,12 +3,14 @@ from __future__ import annotations
 import importlib
 import platform
 import sys
+from functools import lru_cache
 from typing import Any
 
 
+@lru_cache(maxsize=1)
 def runtime_versions() -> dict[str, Any]:
     versions: dict[str, Any] = {
-        "skerry6": "0.2.24",
+        "skerry6": "0.2.25",
         "python": platform.python_version(),
         "implementation": platform.python_implementation(),
         "platform": platform.platform(),

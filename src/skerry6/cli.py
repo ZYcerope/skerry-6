@@ -43,6 +43,8 @@ def _build_parser() -> argparse.ArgumentParser:
     image_parser.add_argument("--output", default=None)
     image_parser.add_argument("--task", choices=("object_detection", "surface_segmentation", "quality_only"), default="surface_segmentation")
     image_parser.add_argument("--backend", choices=("reference", "rfdetr"), default="reference")
+    image_parser.add_argument("--preset", choices=("fast", "balanced", "full"), default="balanced")
+    image_parser.add_argument("--scan-max-edge", type=int, default=1600)
     image_parser.add_argument("--tile-size", type=int, default=640)
     image_parser.add_argument("--overlap", type=int, default=96)
     video_parser = inspect_sub.add_parser("video", help="inspect bounded video frames")
@@ -279,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     as_json = bool(getattr(args, "json", False))
     try:
         if args.command == "inspect" and args.inspect_kind == "image":
-            base_cfg = InspectionConfig(task=args.task, backend=args.backend)
+            base_cfg = InspectionConfig(task=args.task, backend=args.backend, preset=args.preset, scan_max_edge=args.scan_max_edge)
             tiling = base_cfg.tiling.model_copy(update={"tile_size": args.tile_size, "overlap": args.overlap})
             cfg = base_cfg.model_copy(update={"tiling": tiling})
             result = inspect_image(args.path, cfg, output_path=args.output)

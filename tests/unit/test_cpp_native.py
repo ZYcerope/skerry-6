@@ -37,7 +37,7 @@ def _detection(x: float, y: float, *, class_id: int = 0) -> Detection:
 
 def test_cpp_engine_builds_with_expected_version_and_iou():
     _require_cpp()
-    assert cppbridge.cpp_version() == "0.2.24"
+    assert cppbridge.cpp_version() == "0.2.25"
     assert cppbridge.cpp_box_iou((0.0, 0.0, 10.0, 10.0), (0.0, 0.0, 10.0, 10.0)) == pytest.approx(1.0)
     assert cppbridge.cpp_box_iou((0.0, 0.0, 10.0, 10.0), (20.0, 20.0, 30.0, 30.0)) == pytest.approx(0.0)
     assert cppbridge.cpp_box_iou((0.0, 0.0, 10.0, 10.0), (5.0, 0.0, 15.0, 10.0)) == pytest.approx(1.0 / 3.0)

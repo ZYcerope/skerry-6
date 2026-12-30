@@ -1,18 +1,20 @@
 [project]
-version = "0.2.24"
-description = "Default CPU inspection and tracking settings for Skerry-6 0.2.24"
+version = "0.2.25"
+description = "Default CPU inspection and tracking settings for Skerry-6 0.2.25"
 
 [task]
 name = "surface_segmentation"
 backend = "reference"
+preset = "balanced"
+scan_max_edge = 1600
 seed = 0
 
 [resources]
-max_file_bytes = 67108864
-max_width = 12000
-max_height = 12000
-max_pixels = 80000000
-max_decoded_bytes = 536870912
+max_file_bytes = 268435456
+max_width = 30000
+max_height = 30000
+max_pixels = 300000000
+max_decoded_bytes = 1073741824
 
 [tiling]
 tile_size = 640

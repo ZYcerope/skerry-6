@@ -64,7 +64,7 @@ const char* skerry6_backend_name() {
 }
 
 int skerry6_version(char* buffer, int capacity) {
-    const char* version = "0.2.24";
+    const char* version = "0.2.25";
     int length = static_cast<int>(std::strlen(version));
     if (buffer == nullptr || capacity <= 0) {
         return length;

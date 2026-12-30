@@ -128,20 +128,45 @@ def assess_image_quality(
         raise ValueError("image must have at least two dimensions")
     rgb = ensure_rgb(image)
     height, width = int(rgb.shape[0]), int(rgb.shape[1])
-    gray = _to_gray(rgb)
-    mean_luma = float(np.mean(gray))
-    std_luma = float(np.std(gray))
-    p05, p50, p95 = (float(v) for v in np.percentile(gray, [5.0, 50.0, 95.0]))
-    dark_fraction = float(np.mean(gray <= 5.0))
-    bright_fraction = float(np.mean(gray >= 250.0))
-    glare_fraction = float(np.mean(gray >= 250.0))
-    blur_score = _laplacian_variance(gray)
-    tenengrad = _tenengrad(gray)
-    anisotropy = _gradient_anisotropy(gray)
-    noise = _noise_estimate(gray)
-    blockiness = _blockiness(gray)
-    illumination_range = _illumination_range(gray)
-    channel_means = [float(np.mean(rgb[:, :, index])) for index in range(3)]
+    from skerry6.runtime.cppbridge import cpp_quality_signals
+
+    native = cpp_quality_signals(rgb) if rgb.ndim == 3 and rgb.shape[2] == 3 else None
+    if native is not None:
+        (
+            mean_luma,
+            std_luma,
+            p05,
+            p50,
+            p95,
+            dark_fraction,
+            bright_fraction,
+            blur_score,
+            tenengrad,
+            anisotropy,
+            noise,
+            blockiness,
+            illumination_range,
+            channel_r,
+            channel_g,
+            channel_b,
+        ) = native
+        glare_fraction = bright_fraction
+        channel_means = [channel_r, channel_g, channel_b]
+    else:
+        gray = _to_gray(rgb)
+        mean_luma = float(np.mean(gray))
+        std_luma = float(np.std(gray))
+        p05, p50, p95 = (float(v) for v in np.percentile(gray, [5.0, 50.0, 95.0]))
+        dark_fraction = float(np.mean(gray <= 5.0))
+        bright_fraction = float(np.mean(gray >= 250.0))
+        glare_fraction = float(np.mean(gray >= 250.0))
+        blur_score = _laplacian_variance(gray)
+        tenengrad = _tenengrad(gray)
+        anisotropy = _gradient_anisotropy(gray)
+        noise = _noise_estimate(gray)
+        blockiness = _blockiness(gray)
+        illumination_range = _illumination_range(gray)
+        channel_means = [float(np.mean(rgb[:, :, index])) for index in range(3)]
     color_balance = _color_balance(channel_means)
     short_edge = min(height, width)
     megapixels = float(height * width) / 1_000_000.0

@@ -1,4 +1,4 @@
-# Licensing and dependency decisions (v0.2.24)
+# Licensing and dependency decisions (v0.2.25)
 
 Project source license: PolyForm Noncommercial 1.0.0 (see LICENSE). Commercial use of the project source is not permitted. Third-party dependencies, model weights, and datasets keep their own licenses; no weight or dataset is relicensed by the project change. The PolyForm notice requirement is satisfied by keeping LICENSE and the Required Notice line with copies of the software.
 
@@ -45,8 +45,10 @@ Optional accelerator implementations remain outside the required install: CUDA, 
 
 Evidence bundles include non-claims, model provenance, quality warnings, uncertainty, and human-review state. Benchmark reports are local artifacts under `benchmarks/results/` and are ignored by Git. Performance and accuracy claims are valid only for the named workload and hardware in each report.
 
-## Internet test images (v0.2.24)
+## Internet test images (v0.2.25)
 
 `scripts/testinternetimages.py` is an explicit, optional network test. It downloads only CC0, public domain, CC BY, or CC BY-SA thumbnails from Wikimedia Commons, excludes NC and ND licenses, stores attribution metadata in a local ignored report, and deletes the temporary images after processing. It does not add images to the repository or to any runtime path. The project itself is noncommercial under PolyForm Noncommercial 1.0.0.
+
+Runtime license qualification lives in `src/skerry6/datasets/licensecheck.py` under allowlist version `1.0.0`: CC0, public domain, CC BY 2.0/2.5/3.0/4.0, and CC BY-SA 2.0/2.5/3.0/4.0. Names containing NC/ND/noncommercial/noderivatives, unknown names, and conflicting license URLs are rejected. The script runs this check on each downloaded image before processing, records the per-image decision (`qualified`, `reason`, `license_class`, `allowlist_version`, `source`), and reports aggregate qualification counts. The Wikimedia run uses standard 1920 px thumbnails and skips records whose original width is not larger than the requested thumbnail width because Wikimedia upload servers rate-limit original-file downloads.
 
 Picsum mode of `scripts/testinternetimages.py` uses seeded Lorem Picsum thumbnails, which are served from Unsplash source photos under the Unsplash License. They are downloaded only for temporary robustness and latency testing, deleted after processing, not committed, and not shipped or used in any runtime path. The test report records this source label per image.

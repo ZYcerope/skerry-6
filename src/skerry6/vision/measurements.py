@@ -17,12 +17,28 @@ def polyline_length_pixels(points: list[tuple[float, float]]) -> float:
     return float(np.sum(np.sqrt(np.sum(deltas * deltas, axis=1))))
 
 
-def mask_measurements(mask: np.ndarray) -> dict[str, Any]:
+def mask_measurements(mask: np.ndarray, *, stats: list[tuple[int, int, int, int, int, int]] | None = None) -> dict[str, Any]:
     binary = np.asarray(mask, dtype=bool)
     if binary.ndim != 2:
         raise InputValidationError("mask must be two-dimensional", stage="measurements")
     height, width = binary.shape
-    area = int(np.count_nonzero(binary))
+    if stats is not None:
+        area = int(sum(entry[5] for entry in stats))
+        if area > 0:
+            x_min = min(int(entry[1]) for entry in stats)
+            y_min = min(int(entry[2]) for entry in stats)
+            x_max = max(int(entry[3]) for entry in stats)
+            y_max = max(int(entry[4]) for entry in stats)
+        else:
+            x_min = y_min = x_max = y_max = 0
+    else:
+        area = int(np.count_nonzero(binary))
+        if area > 0:
+            ys, xs = np.nonzero(binary)
+            x_min, x_max = int(xs.min()), int(xs.max()) + 1
+            y_min, y_max = int(ys.min()), int(ys.max()) + 1
+        else:
+            x_min = y_min = x_max = y_max = 0
     if area == 0:
         return {
             "available": True,
@@ -33,9 +49,6 @@ def mask_measurements(mask: np.ndarray) -> dict[str, Any]:
             "measurement_basis": "image_space_pixels",
             "metric_measurement": None,
         }
-    ys, xs = np.nonzero(binary)
-    x_min, x_max = int(xs.min()), int(xs.max()) + 1
-    y_min, y_max = int(ys.min()), int(ys.max()) + 1
     bbox = (x_min, y_min, x_max, y_max)
     bbox_w = bbox[2] - bbox[0]
     bbox_h = bbox[3] - bbox[1]

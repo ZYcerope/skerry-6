@@ -3,11 +3,11 @@
 Skerry-6 uses two separate labels:
 
 - Product maturity milestone: `01.0 BETA`.
-- Software version: `0.2.23` for the 2026-12-30 snapshot.
+- Software version: `0.2.25` for the 2026-12-30 snapshot.
 
 ## Truth status
 
-This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-30. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.23` corresponds to the code present in this snapshot.
+This repository was assembled as a single snapshot. It contains no Git tags or dated commits for the interval 2026-10-16 through 2026-12-30. The table below is a **reconstructed development timeline** that maps implemented and planned areas to the requested sequence. Earlier rows are not claimed as shipped releases. Only `0.2.25` corresponds to the code present in this snapshot.
 
 ## Version history
 
@@ -47,6 +47,41 @@ This repository was assembled as a single snapshot. It contains no Git tags or d
 | 0.2.22 | 2026-12-30 | Snapshot, validated locally | Synthetic tracker index benchmark with 5-run variance check, optimized C++23 greedy matcher, Python 3.15 target metadata and CI matrix, version alignment | Python and C++ parity tests pass locally on Python 3.12.3; tracker benchmark mean 40.06 ms native vs 109.36 ms Python grid vs 157.00 ms brute; Python 3.15 and GPU stacks unverified locally |
 | 0.2.23 | 2026-12-30 | Snapshot, validated locally | Camera-first fixed-asset inspection foundation: image quality gate with deterministic trace, photometric normalization with prediction diff, overlapping tile records and mask reconstruction, versioned defect taxonomy, Platt score calibration with sample gates, fail-closed anomaly adapter and reference baseline, defect segmenter and findings, model profile resource policy, model provenance, evidence completeness validation, GSD/uncertainty and accuracy classification, repeat-survey registration and change records, Theil-Sen/linear condition trend baselines, defect/change/latency metrics, synthetic inspection stage benchmark | Local Python 3.12.3 pytest, strict mypy, ruff, C++23 build and parity checks pass; Rust extension parity skipped because not installed; GPU, Triton, Mojo, trained weights, anomalib and Python 3.15 unverified locally |
 | 0.2.24 | 2026-12-30 | Snapshot, validated locally | Project source license changed to PolyForm Noncommercial License 1.0.0 with Required Notice; explicit internet image test script for Wikimedia Commons open-license thumbnails and seeded Lorem Picsum thumbnails; offline bulk synthetic tests over 1,200 generated images plus determinism and 24-pipeline-bundle checks; local internet run processed 1,000 seeded images with 0 failures and a partial 157-image Wikimedia Commons subset before HTTP 429 rate limiting | Local pytest, strict mypy, ruff, C++23 build, tree check, license audit pass; internet runs are thumbnail robustness and latency tests only; no GPU, trained weights, Python 3.15, or full-resolution field accuracy verified |
+| 0.2.25 | 2026-12-30 | Snapshot, validated locally | C++ image kernels for quality metrics, surface probability maps, connected-component statistics, and RLE encoding; fast scan preset with recorded preview cap; larger image limits up to 30000 px and 300 megapixels; runtime license qualification allowlist and enhanced internet image tests; large-image synthetic benchmark | Local pytest, mypy, ruff, C++23 build, tree and license checks; 640x480 reference path p50 33.83 ms; 1000 Picsum thumbnails p50 15.01 ms with 0 failures; Wikimedia 30/30 at 1920 px qualified and processed; five 4000x3000 internet photos processed; synthetic up to 8000x6000 measured; GPU, trained weights, Python 3.15, and extreme configured limits unverified |
+
+## Release notes for 0.2.25
+
+Added:
+
+- `native/cpp/src/imageops.cpp`: C ABI kernels for image quality metrics, surface-baseline probability maps, connected-component statistics, and RLE encoding; `scripts/buildcpp.py` builds them with the existing C++23 target.
+- `InspectionConfig.preset` (`fast`, `balanced`, `full`) and `scan_max_edge`; the `fast` preset records `preview_applied`, `preview_max_edge`, and `working_scale` in asset evidence. CLI `inspect image` accepts `--preset` and `--scan-max-edge`.
+- `src/skerry6/datasets/licensecheck.py`: explicit license allowlist version `1.0.0` and runtime qualification for CC0, public domain, CC BY, and CC BY-SA with NC/ND, unknown, and conflicting-URL rejection.
+- `scripts/benchmarklargeimages.py`: synthetic full-color large-image latency benchmark at 640x480 through 8000x6000 for fast and balanced presets.
+- `tests/unit/test_fastscan.py`: C++/Python parity for quality, baseline, RLE, components, and stats; large-image fast preset; 13000 px wide image; license qualification tests.
+
+Changed:
+
+- `ResourceLimits` defaults raised to 256 MiB files, 30000x30000 dimensions, 300,000,000 pixels, and 1 GiB decoded RGB; `configs/default.toml` mirrors them.
+- `scripts/testinternetimages.py` now runs runtime license qualification on every downloaded image, records per-image decisions and aggregate counts, uses relevant infrastructure search queries, skips originals whose width is not larger than the requested thumbnail width, uses standard thumbnail widths, caps download size, processes download and pipeline work in bounded worker threads, and avoids running the quality gate twice.
+- `probe_backends` and `runtime_versions` cache their results per process. `vision.segmentation.merge_tile_probabilities` has a single-tile fast path and vectorized overlap weights; tile evaluation uses bounded parallel workers for multi-tile images.
+- Version raised to `0.2.25` across Python, C++, Rust metadata and lockfile, workflows, configs, fixtures, tests, and active documentation.
+
+Measured results:
+
+- 640x480 reference inspection path: p50 33.83 ms, p95 41.51 ms, mean 34.69 ms, 28.83 images/s (0.2.24: p50 97.98 ms, p95 141.00 ms, mean 106.77 ms).
+- 1000 seeded Picsum 320x240 thumbnails with fast preset: 1000 processed, 0 failed, total 39.01 s including downloads, per-image p50 15.01 ms, p95 27.79 ms, mean 17.87 ms (0.2.24: 78.87 s total, p50 72.95 ms).
+- Wikimedia Commons after cooldown at standard 1920 px thumbnails: 30 processed, 0 failed, 30/30 runtime license checks qualified; per-image p50 332.17 ms, p95 594.94 ms.
+- Five 4000x3000 Picsum photos: fast p50 448.95 ms (working 1600x1200), balanced p50 2608.99 ms (full 4000x3000).
+- Synthetic large-image benchmark: 8000x6000 fast p50 358.43 ms; balanced p50 6490.97 ms.
+
+Compatibility and limitations:
+
+- Evidence schema remains `1.0.0`; new asset fields are additive with defaults. Python reference fallback remains available with `SKERRY6_FORCE_PYTHON=1`.
+- Web search was unavailable during research; optimization choices came from local profiling and standard techniques, not external benchmark claims.
+- The fast preset downscales large inputs and records that fact; it is not a claim of full-resolution defect sensitivity. Balanced full-resolution processing of a 48-megapixel image remains about 6.5 s on the 2-vCPU container.
+- Extreme limits (30000 px, 300 megapixels, 1 GiB) were not exercised locally. No GPU, trained weights, Rust extension, Python 3.15, or full Wikimedia 1000-image run was verified.
+- See `docs/decisions/025versionaudit.md` for full measured tables and limits.
+
 
 ## Release notes for 0.2.24
 
