@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -58,6 +60,34 @@ def test_odd_input_and_batch_size_one():
     assert out.shape == (1, 1, 7, 9)
     loss = dice_loss(out, torch.zeros(1, 7, 9))
     loss.backward()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA device not available")
+def test_cuda_mixed_precision_step_and_checkpoint(tmp_path):
+    from torch.utils.data import DataLoader
+
+    imgs = [torch.rand(3, 32, 32) * 255 for _ in range(2)]
+    msks = [torch.zeros(32, 32) for _ in range(2)]
+    ds = ImageMaskDataset(imgs, msks, image_size=32)
+    loader = DataLoader(ds, batch_size=2)
+    config = TrainingConfig(epochs=1, device="cuda", mixed_precision=True, checkpoint_dir=str(tmp_path))
+    model = build_compact_unet(base_channels=4)
+    trainer = Trainer(model, config)
+    assert trainer.device == "cuda"
+    assert trainer.use_amp
+    metrics = trainer.train_epoch(loader)
+    assert metrics["batches"] == 1
+    assert math.isfinite(metrics["loss"])
+    ckpt = tmp_path / "gpu_checkpoint.pt"
+    trainer.save_checkpoint(ckpt)
+    trainer2 = Trainer(build_compact_unet(base_channels=4), TrainingConfig(epochs=1, device="cuda", mixed_precision=True))
+    trainer2.load_checkpoint(ckpt)
+    assert trainer2.scaler is not None
+    trainer2.model.eval()
+    with torch.no_grad():
+        out = trainer2.model(torch.rand(1, 3, 32, 32, device="cuda"))
+    assert out.shape == (1, 1, 32, 32)
+    assert torch.isfinite(out).all()
 
 
 def test_load_image_mask_pairs(tmp_path):

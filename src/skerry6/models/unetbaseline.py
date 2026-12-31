@@ -37,8 +37,8 @@ def _library() -> tuple[Any, Any, Any, Any, Any]:
     if _LIBRARY is not None:
         return _LIBRARY
     torch = _require_torch()
-    from torch import nn
     import torch.nn.functional as functional
+    from torch import nn
 
     def num_groups(channels: int) -> int:
         groups = min(8, max(1, channels))
@@ -125,8 +125,9 @@ def dice_loss(logits: Any, targets: Any, epsilon: float = 1.0) -> Any:
         targets = torch.as_tensor(targets)
     if targets.dim() == logits.dim() - 1:
         targets = targets.unsqueeze(1)
-    targets = targets.to(dtype=logits.dtype, device=logits.device)
-    probabilities = torch.sigmoid(logits)
+    logits_f = logits.float()
+    targets = targets.to(dtype=torch.float32, device=logits_f.device).float()
+    probabilities = torch.sigmoid(logits_f)
     numerator = 2 * (probabilities * targets).sum(dim=(1, 2, 3)) + epsilon
     denominator = probabilities.sum(dim=(1, 2, 3)) + targets.sum(dim=(1, 2, 3)) + epsilon
     return 1 - (numerator / denominator).mean()

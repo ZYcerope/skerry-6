@@ -6,7 +6,7 @@ from typing import Any
 
 from skerry6.runtime.device import select_device
 from skerry6.training.config import TrainingConfig
-from skerry6.training.metrics import dice_coefficient
+from skerry6.training.metrics import dice_coefficient, iou_score
 
 _TORCH_AVAILABLE = False
 try:
@@ -32,6 +32,20 @@ def set_seed(seed: int) -> None:
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+
+
+def _make_scaler() -> Any:
+    amp = getattr(torch, "amp", None)
+    if amp is not None and hasattr(amp, "GradScaler"):
+        return amp.GradScaler("cuda")
+    return torch.cuda.amp.GradScaler()
+
+
+def _autocast_cuda() -> Any:
+    amp = getattr(torch, "amp", None)
+    if amp is not None and hasattr(amp, "autocast"):
+        return amp.autocast(device_type="cuda")
+    return torch.cuda.amp.autocast()
 
 
 class Trainer:
@@ -67,7 +81,7 @@ class Trainer:
         self.loss_fn = loss_fn
         self.scheduler = scheduler
         self.use_amp = bool(self.config.mixed_precision and self.device == "cuda" and torch.cuda.is_available())
-        self.scaler = torch.amp.GradScaler("cuda") if self.use_amp else None  # type: ignore[attr-defined]
+        self.scaler = _make_scaler() if self.use_amp else None
         self.history: list[dict[str, Any]] = []
 
     def _move(self, batch: Any) -> tuple[Any, Any]:
@@ -83,7 +97,7 @@ class Trainer:
             images, masks = self._move(batch)
             self.optimizer.zero_grad(set_to_none=True)
             if self.use_amp:
-                with torch.amp.autocast(device_type="cuda"):  # type: ignore[attr-defined]
+                with _autocast_cuda():
                     logits = self.model(images)
                     loss = self.loss_fn(logits, masks)
                 assert self.scaler is not None
@@ -109,23 +123,22 @@ class Trainer:
             return {"loss": 0.0, "dice": 0.0, "batches": 0}
         return {"loss": total_loss / count, "dice": total_dice / count, "batches": count}
 
-    @torch.no_grad()
     def validate(self, loader: Any) -> dict[str, float]:
+        _require_torch()
         self.model.eval()
         total_loss = 0.0
         total_dice = 0.0
         total_iou = 0.0
         count = 0
-        for batch in loader:
-            images, masks = self._move(batch)
-            logits = self.model(images)
-            loss = self.loss_fn(logits, masks)
-            total_loss += float(loss.detach().item())
-            total_dice += dice_coefficient(logits, masks)
-            from skerry6.training.metrics import iou_score
-
-            total_iou += iou_score(logits, masks)
-            count += 1
+        with torch.no_grad():
+            for batch in loader:
+                images, masks = self._move(batch)
+                logits = self.model(images)
+                loss = self.loss_fn(logits, masks)
+                total_loss += float(loss.detach().item())
+                total_dice += dice_coefficient(logits, masks)
+                total_iou += iou_score(logits, masks)
+                count += 1
         if count == 0:
             return {"loss": 0.0, "dice": 0.0, "iou": 0.0, "batches": 0}
         return {
@@ -168,6 +181,8 @@ class Trainer:
             "history": self.history,
             "config": self.config.__dict__,
         }
+        if self.scaler is not None:
+            payload["scaler_state_dict"] = self.scaler.state_dict()
         torch.save(payload, path)
 
     def load_checkpoint(self, path: Any, strict: bool = True) -> dict[str, Any]:
@@ -176,6 +191,12 @@ class Trainer:
         self.model.load_state_dict(payload["model_state_dict"], strict=strict)
         if "optimizer_state_dict" in payload:
             self.optimizer.load_state_dict(payload["optimizer_state_dict"])
+            for state in self.optimizer.state.values():
+                for key, value in state.items():
+                    if torch.is_tensor(value):
+                        state[key] = value.to(self.device)
+        if self.scaler is not None and "scaler_state_dict" in payload:
+            self.scaler.load_state_dict(payload["scaler_state_dict"])
         if "history" in payload:
             self.history = payload["history"]
         result: dict[str, Any] = payload

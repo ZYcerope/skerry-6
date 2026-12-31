@@ -139,7 +139,9 @@ class ImageMaskDataset(_TorchDataset if _TORCH_AVAILABLE else object):  # type: 
         if self.augment and torch.rand(1).item() > 0.5:
             image = torch.flip(image, dims=[-1])
             mask = torch.flip(mask, dims=[-1])
-        image = (image - self.normalize_mean) / self.normalize_std
+        mean = self.normalize_mean.to(device=image.device, dtype=image.dtype)
+        std = self.normalize_std.to(device=image.device, dtype=image.dtype)
+        image = (image - mean) / std
         return image, mask
 
 
