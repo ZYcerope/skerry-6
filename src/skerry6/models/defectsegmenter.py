@@ -9,7 +9,7 @@ from skerry6.models.taxonomy import DEFECT_TAXONOMY_VERSION, TAXONOMY_LABELS, va
 from skerry6.models.unetbaseline import ClassicalSurfaceBaseline
 from skerry6.processing.color import ensure_rgb
 from skerry6.utils.errors import InputValidationError
-from skerry6.vision.anomalies import extract_anomaly_regions, anomaly_summary
+from skerry6.vision.anomalies import anomaly_summary, extract_anomaly_regions
 from skerry6.vision.measurements import mask_measurements
 from skerry6.vision.segmentation import SegmentationMask
 
