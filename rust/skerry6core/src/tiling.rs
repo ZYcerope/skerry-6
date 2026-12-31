@@ -58,7 +58,13 @@ pub fn plan_tiles(
     }
     let x_starts = axis_starts(width, tile_size, overlap);
     let y_starts = axis_starts(height, tile_size, overlap);
-    let count = x_starts.len() * y_starts.len();
+    let count = x_starts
+        .len()
+        .checked_mul(y_starts.len())
+        .ok_or(CoreError::TileLimitExceeded {
+            count: usize::MAX,
+            max: max_tiles,
+        })?;
     if count > max_tiles {
         return Err(CoreError::TileLimitExceeded {
             count,
@@ -125,4 +131,5 @@ mod tests {
             CoreError::InvalidOverlap
         );
     }
+
 }

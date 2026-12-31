@@ -20,6 +20,22 @@ double cell_coordinate(double value, double cell_size) {
     return raw;
 }
 
+void checked_cell_span(long long x0, long long y0, long long x1, long long y1, long long max_cells) {
+    if (x1 < x0 || y1 < y0) {
+        throw std::length_error("box spans too many index cells");
+    }
+    long long width = x1 - x0 + 1;
+    long long height = y1 - y0 + 1;
+    if (width <= 0 || height <= 0 || width > max_cells || height > max_cells || width > max_cells / height) {
+        throw std::length_error("box spans too many index cells");
+    }
+}
+
+std::uint64_t cell_key(long long cx, long long cy) {
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(cx))) << 32U) |
+           static_cast<std::uint32_t>(static_cast<int>(cy));
+}
+
 }
 
 bool valid_box(const Box& box) {
@@ -58,8 +74,7 @@ GridBoxIndex::GridBoxIndex(double cell_size, long long max_cells)
 }
 
 GridBoxIndex::CellKey GridBoxIndex::key(int cx, int cy) const {
-    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(cx)) << 32U) |
-           static_cast<std::uint32_t>(cy);
+    return cell_key(cx, cy);
 }
 
 std::vector<GridBoxIndex::CellKey> GridBoxIndex::cells_for(const Box& box) const {
@@ -67,16 +82,12 @@ std::vector<GridBoxIndex::CellKey> GridBoxIndex::cells_for(const Box& box) const
     long long y0 = static_cast<long long>(cell_coordinate(box.y0, cell_size_));
     long long x1 = static_cast<long long>(cell_coordinate(box.x1, cell_size_));
     long long y1 = static_cast<long long>(cell_coordinate(box.y1, cell_size_));
-    long long width = x1 - x0 + 1;
-    long long height = y1 - y0 + 1;
-    if (width <= 0 || height <= 0 || width > max_cells_ || height > max_cells_ || width * height > max_cells_) {
-        throw std::length_error("box spans too many index cells");
-    }
+    checked_cell_span(x0, y0, x1, y1, max_cells_);
     std::vector<CellKey> result;
-    result.reserve(static_cast<std::size_t>(width * height));
+    result.reserve(static_cast<std::size_t>((x1 - x0 + 1) * (y1 - y0 + 1)));
     for (long long cx = x0; cx <= x1; ++cx) {
         for (long long cy = y0; cy <= y1; ++cy) {
-            result.push_back(key(static_cast<int>(cx), static_cast<int>(cy)));
+            result.push_back(cell_key(cx, cy));
         }
     }
     return result;
@@ -202,11 +213,7 @@ std::vector<Match> greedy_assign(
         y0 = static_cast<long long>(cell_coordinate(box.y0, cell_size));
         x1 = static_cast<long long>(cell_coordinate(box.x1, cell_size));
         y1 = static_cast<long long>(cell_coordinate(box.y1, cell_size));
-        long long width = x1 - x0 + 1;
-        long long height = y1 - y0 + 1;
-        if (width <= 0 || height <= 0 || width > max_cells || height > max_cells || width * height > max_cells) {
-            throw std::length_error("box spans too many index cells");
-        }
+        checked_cell_span(x0, y0, x1, y1, max_cells);
     };
     std::unordered_map<std::uint64_t, std::vector<int>> cells;
     cells.reserve(track_count * 2U + 1U);
@@ -222,9 +229,7 @@ std::vector<Match> greedy_assign(
         cell_range(track_boxes[i], x0, y0, x1, y1);
         for (long long cx = x0; cx <= x1; ++cx) {
             for (long long cy = y0; cy <= y1; ++cy) {
-                std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(cx))) << 32U) |
-                                    static_cast<std::uint32_t>(static_cast<int>(cy));
-                cells[key].push_back(static_cast<int>(i));
+                cells[cell_key(cx, cy)].push_back(static_cast<int>(i));
             }
         }
     }
@@ -268,9 +273,7 @@ std::vector<Match> greedy_assign(
         cell_range(det_boxes[det_index], x0, y0, x1, y1);
         for (long long cx = x0; cx <= x1; ++cx) {
             for (long long cy = y0; cy <= y1; ++cy) {
-                std::uint64_t key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<int>(cx))) << 32U) |
-                                    static_cast<std::uint32_t>(static_cast<int>(cy));
-                auto bucket = cells.find(key);
+                auto bucket = cells.find(cell_key(cx, cy));
                 if (bucket == cells.end()) {
                     continue;
                 }

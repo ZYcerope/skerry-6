@@ -5,6 +5,7 @@ import random
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 from skerry6.geometry.spatialindex import BruteForceBoxIndex, GridBoxIndex
@@ -12,6 +13,7 @@ from skerry6.runtime import cppbridge
 from skerry6.tracking.tracker import MultiObjectTracker, TrackerConfig
 from skerry6.utils.errors import InputValidationError, ResourceLimitError
 from skerry6.vision.detection import Detection
+from skerry6.vision.segmentation import component_stats
 
 
 def _require_cpp() -> None:
@@ -76,6 +78,13 @@ def test_cpp_grid_index_matches_python_and_brute_force():
         native.add(0, (0.0, 0.0, 1.0, 1.0))
     with pytest.raises(KeyError):
         native.remove(9999)
+
+
+def test_cpp_component_stats_handles_mask_without_components():
+    _require_cpp()
+    stats, scores = component_stats(np.zeros((4, 4), dtype=bool))
+    assert stats == []
+    assert scores == []
 
 
 def test_cpp_grid_index_cell_budget_maps_to_resource_limit():

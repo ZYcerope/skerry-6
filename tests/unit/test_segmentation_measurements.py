@@ -36,6 +36,12 @@ def test_rle_edge_cases():
         decode_rle({"size": [2, 2], "counts": [1, 1], "starts_with": False})
     with pytest.raises(InputValidationError):
         encode_rle(np.zeros((2, 2, 2), dtype=bool))
+    with pytest.raises(InputValidationError):
+        encode_rle(np.zeros((0, 3), dtype=bool))
+    with pytest.raises(InputValidationError):
+        decode_rle({"size": [2, 2], "counts": [5, -1], "starts_with": False})
+    with pytest.raises(InputValidationError):
+        decode_rle({"size": [2, 2], "counts": [], "starts_with": False})
 
 
 def test_mask_validation():
@@ -45,6 +51,8 @@ def test_mask_validation():
         SegmentationMask(0, "crack_candidate", np.array([[0.5, 1.4]], dtype=np.float32))
     with pytest.raises(InputValidationError):
         SegmentationMask(0, "crack_candidate", np.zeros((3, 3), dtype=np.float32), threshold=2.0)
+    with pytest.raises(InputValidationError):
+        SegmentationMask(0, "crack_candidate", np.zeros((0, 3), dtype=np.float32))
 
 
 def test_mask_record_and_area():

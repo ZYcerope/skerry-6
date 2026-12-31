@@ -69,7 +69,7 @@ double histogram_quantile(const std::vector<std::uint32_t>& histogram, double lo
 
 inline std::size_t histogram_index(double value, double low, double high) {
     double normalized = (value - low) / (high - low);
-    if (normalized < 0.0) {
+    if (!std::isfinite(normalized) || normalized < 0.0) {
         normalized = 0.0;
     }
     if (normalized > 1.0) {
@@ -95,6 +95,9 @@ int connected_components_impl(
         return 1;
     }
     const std::size_t pixels = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    if (pixels > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+        return 4;
+    }
     std::vector<std::int32_t> provisional(pixels, 0);
     int next_label = 1;
     DisjointSet sets;
@@ -187,9 +190,9 @@ int connected_components_impl(
         score_sum[static_cast<std::size_t>(component)] = mean;
     }
     auto* labels_out = out_labels != nullptr ? static_cast<std::int32_t*>(std::malloc(pixels * sizeof(std::int32_t))) : nullptr;
-    auto* stats_out = static_cast<std::int32_t*>(std::malloc(stats.size() * sizeof(std::int32_t)));
-    auto* scores_out = static_cast<double*>(std::malloc(static_cast<std::size_t>(component_count) * sizeof(double)));
-    if ((out_labels != nullptr && labels_out == nullptr) || stats_out == nullptr || (component_count > 0 && scores_out == nullptr)) {
+    auto* stats_out = stats.empty() ? nullptr : static_cast<std::int32_t*>(std::malloc(stats.size() * sizeof(std::int32_t)));
+    auto* scores_out = component_count > 0 ? static_cast<double*>(std::malloc(static_cast<std::size_t>(component_count) * sizeof(double))) : nullptr;
+    if ((out_labels != nullptr && labels_out == nullptr) || (!stats.empty() && stats_out == nullptr) || (component_count > 0 && scores_out == nullptr)) {
         std::free(labels_out);
         std::free(stats_out);
         std::free(scores_out);
@@ -198,7 +201,7 @@ int connected_components_impl(
     if (labels_out != nullptr) {
         std::memcpy(labels_out, provisional.data(), pixels * sizeof(std::int32_t));
     }
-    if (!stats.empty()) {
+    if (stats_out != nullptr) {
         std::memcpy(stats_out, stats.data(), stats.size() * sizeof(std::int32_t));
     }
     if (component_count > 0) {
@@ -510,10 +513,22 @@ int skerry6_quality_metrics(const unsigned char* rgb, int width, int height, dou
 }
 
 int skerry6_surface_probability(const unsigned char* rgb, int width, int height, int window, double sensitivity, float* out, int out_size) {
-    if (rgb == nullptr || out == nullptr || width <= 0 || height <= 0 || out_size < width * height) {
+    if (rgb == nullptr || out == nullptr || width <= 0 || height <= 0) {
         return 1;
     }
     if (window < 3 || window % 2 == 0) {
+        return 1;
+    }
+    const long long required = static_cast<long long>(width) * static_cast<long long>(height);
+    if (static_cast<long long>(out_size) < required) {
+        return 1;
+    }
+    const long long padded_width_ll = static_cast<long long>(width) + static_cast<long long>(window) - 1LL;
+    const long long padded_height_ll = static_cast<long long>(height) + static_cast<long long>(window) - 1LL;
+    if (padded_width_ll > static_cast<long long>(std::numeric_limits<int>::max()) || padded_height_ll > static_cast<long long>(std::numeric_limits<int>::max())) {
+        return 1;
+    }
+    if (!std::isfinite(sensitivity)) {
         return 1;
     }
     try {
@@ -523,8 +538,8 @@ int skerry6_surface_probability(const unsigned char* rgb, int width, int height,
             return 0;
         }
         const int radius = window / 2;
-        const int padded_width = width + 2 * radius;
-        const int padded_height = height + 2 * radius;
+        const int padded_width = static_cast<int>(padded_width_ll);
+        const int padded_height = static_cast<int>(padded_height_ll);
         const std::size_t padded_pixels = static_cast<std::size_t>(padded_width) * static_cast<std::size_t>(padded_height);
         std::unique_ptr<double[]> padded(new double[padded_pixels]);
         for (int py = 0; py < padded_height; ++py) {

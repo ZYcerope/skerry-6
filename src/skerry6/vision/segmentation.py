@@ -12,6 +12,8 @@ def encode_rle(mask: np.ndarray) -> dict[str, Any]:
     binary = np.asarray(mask, dtype=bool)
     if binary.ndim != 2:
         raise InputValidationError("mask must be two-dimensional", stage="segmentation")
+    if binary.shape[0] <= 0 or binary.shape[1] <= 0:
+        raise InputValidationError("mask must not be empty", stage="segmentation")
     flat = binary.reshape(-1)
     from skerry6.runtime.cppbridge import cpp_rle_counts
 
@@ -41,6 +43,10 @@ def decode_rle(rle: dict[str, Any]) -> np.ndarray:
     counts = [int(c) for c in rle["counts"]]
     if height <= 0 or width <= 0:
         raise InputValidationError("rle size must be positive", stage="segmentation")
+    if not counts:
+        raise InputValidationError("rle counts must not be empty", stage="segmentation")
+    if any(count < 0 for count in counts):
+        raise InputValidationError("rle counts must not be negative", stage="segmentation")
     if sum(counts) != height * width:
         raise InputValidationError("rle counts do not match mask size", stage="segmentation")
     values: list[bool] = []
@@ -62,6 +68,8 @@ class SegmentationMask:
         prob = np.asarray(self.probability, dtype=np.float32)
         if prob.ndim != 2:
             raise InputValidationError("probability map must be two-dimensional", stage="segmentation")
+        if prob.shape[0] <= 0 or prob.shape[1] <= 0:
+            raise InputValidationError("probability map must not be empty", stage="segmentation")
         if not np.all(np.isfinite(prob)):
             raise InputValidationError("probability map contains non-finite values", stage="segmentation")
         if float(prob.min()) < 0.0 or float(prob.max()) > 1.0:

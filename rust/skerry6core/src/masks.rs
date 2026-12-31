@@ -21,19 +21,23 @@ pub fn encode_rle(mask: &[bool]) -> Vec<usize> {
 }
 
 pub fn decode_rle(counts: &[usize], size: usize) -> Result<Vec<bool>, CoreError> {
-    if size == 0 {
-        return Err(CoreError::InvalidMaskSize);
+    let mut total: usize = 0;
+    for count in counts {
+        total = total.checked_add(*count).ok_or(CoreError::InvalidRle)?;
     }
-    let total: usize = counts.iter().sum();
+    if size == 0 {
+        if total != 0 {
+            return Err(CoreError::InvalidRle);
+        }
+        return Ok(Vec::new());
+    }
     if total != size {
         return Err(CoreError::InvalidRle);
     }
     let mut output: Vec<bool> = Vec::with_capacity(size);
     let mut current = false;
     for count in counts {
-        for _ in 0..*count {
-            output.push(current);
-        }
+        output.extend(std::iter::repeat(current).take(*count));
         current = !current;
     }
     Ok(output)
@@ -60,6 +64,20 @@ mod tests {
     #[test]
     fn empty_mask_encodes_to_empty_counts() {
         assert!(encode_rle(&[]).is_empty());
+    }
+
+    #[test]
+    fn empty_mask_roundtrips() {
+        assert_eq!(decode_rle(&[], 0).unwrap(), Vec::<bool>::new());
+        assert!(decode_rle(&[1], 0).is_err());
+    }
+
+    #[test]
+    fn overflowing_counts_are_rejected() {
+        assert_eq!(
+            decode_rle(&[usize::MAX, 1], 4).unwrap_err(),
+            CoreError::InvalidRle
+        );
     }
 
     #[test]

@@ -34,7 +34,10 @@ pub fn clip_box(b: BoxRect, width: f64, height: f64) -> Result<(BoxRect, bool), 
     if !(b.0.is_finite() && b.1.is_finite() && b.2.is_finite() && b.3.is_finite()) {
         return Err(CoreError::InvalidBox);
     }
-    if b.2 <= b.0 || b.3 <= b.1 || width <= 0.0 || height <= 0.0 {
+    if !(width.is_finite() && height.is_finite()) || width <= 0.0 || height <= 0.0 {
+        return Err(CoreError::InvalidBox);
+    }
+    if b.2 <= b.0 || b.3 <= b.1 {
         return Err(CoreError::InvalidBox);
     }
     let clipped = (
@@ -78,6 +81,18 @@ mod tests {
     fn fully_outside_box_is_rejected() {
         assert_eq!(
             clip_box((20.0, 20.0, 30.0, 30.0), 10.0, 10.0).unwrap_err(),
+            CoreError::InvalidBox
+        );
+    }
+
+    #[test]
+    fn non_finite_canvas_is_rejected() {
+        assert_eq!(
+            clip_box((0.0, 0.0, 5.0, 5.0), f64::NAN, 10.0).unwrap_err(),
+            CoreError::InvalidBox
+        );
+        assert_eq!(
+            clip_box((0.0, 0.0, 5.0, 5.0), 10.0, f64::INFINITY).unwrap_err(),
             CoreError::InvalidBox
         );
     }

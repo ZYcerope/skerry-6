@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <limits>
 #include <new>
 #include <stdexcept>
 #include <vector>
@@ -151,6 +152,9 @@ int skerry6_index_query(void* handle, const double* box_values, double expansion
         if (result.empty()) {
             return 0;
         }
+        if (result.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+            return 4;
+        }
         auto* data = static_cast<int*>(std::malloc(result.size() * sizeof(int)));
         if (data == nullptr) {
             return 6;
@@ -210,28 +214,29 @@ int skerry6_greedy_assign(
     if (track_count < 0 || det_count < 0 || out_pairs == nullptr || out_ious == nullptr || out_match_count == nullptr) {
         return 1;
     }
-    if ((track_count > 0 && (track_ids == nullptr || track_classes == nullptr)) || (det_count > 0 && det_classes == nullptr)) {
-        return 1;
-    }
-    std::vector<int> ids;
-    std::vector<int> classes;
-    std::vector<int> detection_classes;
-    std::vector<Box> track_boxes;
-    std::vector<Box> det_boxes;
-    ids.reserve(static_cast<std::size_t>(track_count));
-    classes.reserve(static_cast<std::size_t>(track_count));
-    detection_classes.reserve(static_cast<std::size_t>(det_count));
-    for (int i = 0; i < track_count; ++i) {
-        ids.push_back(track_ids[i]);
-        classes.push_back(track_classes[i]);
-    }
-    for (int i = 0; i < det_count; ++i) {
-        detection_classes.push_back(det_classes[i]);
-    }
-    if (!read_boxes(track_boxes_values, track_count, track_boxes) || !read_boxes(det_boxes_values, det_count, det_boxes)) {
+    if ((track_count > 0 && (track_ids == nullptr || track_classes == nullptr || track_boxes_values == nullptr)) ||
+        (det_count > 0 && (det_classes == nullptr || det_boxes_values == nullptr))) {
         return 1;
     }
     try {
+        std::vector<int> ids;
+        std::vector<int> classes;
+        std::vector<int> detection_classes;
+        std::vector<Box> track_boxes;
+        std::vector<Box> det_boxes;
+        ids.reserve(static_cast<std::size_t>(track_count));
+        classes.reserve(static_cast<std::size_t>(track_count));
+        detection_classes.reserve(static_cast<std::size_t>(det_count));
+        for (int i = 0; i < track_count; ++i) {
+            ids.push_back(track_ids[i]);
+            classes.push_back(track_classes[i]);
+        }
+        for (int i = 0; i < det_count; ++i) {
+            detection_classes.push_back(det_classes[i]);
+        }
+        if (!read_boxes(track_boxes_values, track_count, track_boxes) || !read_boxes(det_boxes_values, det_count, det_boxes)) {
+            return 1;
+        }
         std::vector<skerry6::Match> matches = skerry6::greedy_assign(
             ids,
             track_boxes,
@@ -244,6 +249,9 @@ int skerry6_greedy_assign(
             max_cells);
         if (matches.empty()) {
             return 0;
+        }
+        if (matches.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+            return 4;
         }
         auto* pairs = static_cast<int*>(std::malloc(matches.size() * 2U * sizeof(int)));
         auto* overlaps = static_cast<double*>(std::malloc(matches.size() * sizeof(double)));
